@@ -134,99 +134,63 @@ const feltBase = (P, c, k = 0.1) => { P.gradient(P2.shade(c, k), P2.shade(c, -k 
 
 // a sneaker in profile: the cream canvas upper, a rubber midsole and outsole, the toe cap, the eyelet row and a
 // violet lace through it; a narrower toe-and-heel card stands in front of it (two cards on one hinge: the depth reads)
-const sneakerOutline = (len) => P2.fromDrawing((g) => {
-  D.rect(g, -0.5, 0, 1.0, 0.13, 0.06);                                 // the outsole: a thin bar the shoe stands on
-  D.poly(g, [[-0.5, 0.1], [0.5, 0.1], [0.48, 0.26], [-0.48, 0.3]]);    // the midsole, deeper at the heel
-  D.poly(g, [[-0.48, 0.24], [-0.46, 0.62], [-0.3, 0.72], [-0.04, 0.68],
-    [0.16, 0.56], [0.34, 0.42], [0.46, 0.33], [0.5, 0.24]]);           // the upper: a high heel counter falling to the toe
-  D.ell(g, -0.38, 0.66, 0.16, 0.13);                                   // the padded heel collar, proud of the upper
-  D.ell(g, 0.33, 0.34, 0.2, 0.14);                                     // the toe box, rounded over the sole
-  D.poly(g, [[-0.26, 0.68], [0.0, 0.58], [-0.04, 0.4], [-0.26, 0.48]]);// the tongue standing proud of the lacing
-}, { w: 1.15, h: 0.9, name: 'sneaker' }).map(([x, y]) => [x * len, y * len]);
-const paintSneaker = (laceCol) => (P) => {
-  const { box } = P;
-  feltBase(P, C.canvas, 0.09);
-  P.layer((g) => {                                                     // the outsole and midsole: two value steps
-    g.fillStyle = P2.shade(C.rubber, -0.3); g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.14 + 1);
-    g.fillStyle = C.rubber; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.1, box.w + 2, box.h * 0.17);
-  }, C.rubber, { rim: 0.7 });
-  P.layer((g) => {                                                     // the toe cap and the heel counter: canvas panels
-    g.fillStyle = P2.shade(C.canvas, -0.12);
-    g.beginPath(); g.ellipse(box.x1 - box.w * 0.2, box.y0 + box.h * 0.42, box.w * 0.19, box.h * 0.3, 0, 0, 7); g.fill();
-    g.fillRect(box.x0 + box.w * 0.02, box.y0 + box.h * 0.3, box.w * 0.16, box.h * 0.55);
-  }, P2.shade(C.canvas, -0.12), { lip: 1 });
-  P.layer((g) => {                                                     // the lace panel: a cyan tongue band
-    g.fillStyle = C.cyanDeep;
-    g.beginPath(); g.moveTo(box.x0 + box.w * 0.3, box.y0 + box.h * 0.78); g.lineTo(box.x0 + box.w * 0.66, box.y0 + box.h * 0.5);
-    g.lineTo(box.x0 + box.w * 0.6, box.y0 + box.h * 0.42); g.lineTo(box.x0 + box.w * 0.26, box.y0 + box.h * 0.66); g.closePath(); g.fill();
-  }, C.cyanDeep, { lip: 1 });
-  P.layer((g) => {                                                     // the lace: fat zig-zag bars, the brand's violet
-    g.strokeStyle = laceCol; g.lineWidth = box.h * 0.075; g.lineCap = 'round';
+const sneakerPiece = (len, laceCol, dir = 1) => {
+  const trim = laceCol === C.violet ? C.cyanDeep : C.violet;   // the shoe's colour block: the other brand colour
+  const u = (v) => v * len, ux = (v) => v * len * dir;   // dir -1 draws the other shoe of the pair                                            // the shoe is drawn at its final size
+  return P2.drawnPiece((g, ink) => {
+    const rect = (x, y, w, h, r = 0) => D.rect(g, ux(dir > 0 ? x : -x - w), u(y), u(w), u(h), u(r));
+    const poly = (pts) => D.poly(g, pts.map(([x, y]) => [ux(x), u(y)]));
+    const ell = (x, y, rx, ry) => D.ell(g, ux(x), u(y), u(rx), u(ry));
+    // back to front: outsole, midsole, the upper, the heel counter, the toe cap, the collar, the tongue, the lace.
+    // The top line is what makes it a shoe: low and round at the toe, up over the instep, a dip at the throat where
+    // the laces are, then up again to the ankle collar at the heel. A line falling straight from heel to toe is a wedge.
+    g.fillStyle = ink(P2.shade(C.rubber, -0.32));                      // the outsole: thick, with the toe sprung up
+    poly([[-0.46, 0.02], [-0.47, 0.14], [0.44, 0.14], [0.52, 0.2], [0.56, 0.14], [0.5, 0.02], [0.2, 0], [-0.3, 0]]);
+    g.fillStyle = ink(P2.mix(C.rubber, trim, 0.22));                   // the midsole: a band tinted toward the trim
+    poly([[-0.47, 0.12], [0.52, 0.18], [0.52, 0.28], [-0.46, 0.26]]);
+    g.fillStyle = ink(C.canvas);                                       // the upper: a chunky toe box, up over the instep to the collar
+    poly([[-0.46, 0.24], [0.5, 0.26], [0.52, 0.36], [0.44, 0.42], [0.3, 0.46], [0.16, 0.48],
+      [0.02, 0.52], [-0.12, 0.58], [-0.26, 0.66], [-0.4, 0.68], [-0.45, 0.54]]);
+    g.fillStyle = ink(trim);                                           // the heel counter: a brand-colour panel
+    poly([[-0.45, 0.26], [-0.44, 0.56], [-0.28, 0.64], [-0.22, 0.34]]);
+    g.fillStyle = ink(trim); ell(0.36, 0.33, 0.16, 0.08);              // the toe cap in the same colour, so the two ends answer each other
+    g.fillStyle = ink(C.cream); ell(-0.33, 0.63, 0.12, 0.07);           // the padded collar, pale against the upper
+    g.fillStyle = ink(P2.shade(laceCol, -0.18));                       // the tongue, in the lace's colour
+    poly([[-0.18, 0.6], [0.0, 0.5], [-0.06, 0.38], [-0.22, 0.46]]);
+    g.fillStyle = ink(laceCol);                                        // the lace: four fat crossed bars up the throat
     for (let i = 0; i < 4; i++) {
-      const t = i / 4, x0 = box.x0 + box.w * (0.28 + t * 0.3), y0 = box.y0 + box.h * (0.74 - t * 0.2);
-      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + box.w * 0.09, y0 - box.h * 0.13); g.stroke();
-      g.beginPath(); g.moveTo(x0 + box.w * 0.09, y0); g.lineTo(x0, y0 - box.h * 0.13); g.stroke();
+      const t = i / 4, x0 = -0.18 + t * 0.2, y0 = 0.56 - t * 0.1;
+      poly([[x0, y0], [x0 + 0.09, y0 - 0.09], [x0 + 0.12, y0 - 0.06], [x0 + 0.03, y0 + 0.03]]);
+      poly([[x0 + 0.09, y0], [x0, y0 - 0.09], [x0 + 0.03, y0 - 0.12], [x0 + 0.12, y0 - 0.03]]);
     }
-  }, laceCol, { lip: 0.8, shadow: 1 });
-  P.draw((g) => {                                                      // eyelets and stitch dashes: printed, not cut
-    g.fillStyle = P2.rgba(C.steel, 0.8);
-    for (let i = 0; i < 4; i++) for (const s of [0, 1]) { const t = i / 4; g.beginPath(); g.arc(box.x0 + box.w * (0.27 + t * 0.3) + s * box.w * 0.085, box.y0 + box.h * (0.76 - t * 0.2) - s * box.h * 0.13, box.h * 0.028, 0, 7); g.fill(); }
-    g.strokeStyle = P2.rgba(C.ink, 0.35); g.lineWidth = Math.max(1.6 * P.px, box.h * 0.016); g.setLineDash([box.w * 0.02, box.w * 0.022]);
-    g.beginPath(); g.moveTo(box.x0 + box.w * 0.04, box.y0 + box.h * 0.33); g.lineTo(box.x1 - box.w * 0.06, box.y0 + box.h * 0.33); g.stroke(); g.setLineDash([]);
-  });
-  P.layer((g) => {                                                     // the dark third value: the heel panel and the sole's wear line
-    g.fillStyle = P2.shade(C.ink, 0.25);
-    g.fillRect(box.x0 + box.w * 0.03, box.y0 + box.h * 0.42, box.w * 0.1, box.h * 0.3);
-    g.fillRect(box.x0 - 1, box.y0 + box.h * 0.26, box.w + 2, box.h * 0.022);
-  }, P2.shade(C.ink, 0.25), { lip: 0.6 });
-  P.innerShade(P2.shade(C.canvasShade, -0.5), { alpha: 0.33, blurPx: 9 });
+    g.fillStyle = ink(P2.shade(C.ink, 0.3));                           // the dark third value: the sole's wear line
+    rect(-0.46, 0.235, 0.98, 0.024);
+    g.fillStyle = ink(C.steel, 'print');                               // eyelets, printed along the throat
+    for (let i = 0; i < 4; i++) for (const k of [0, 1]) {
+      const t = i / 4; D.ell(g, ux(-0.19 + t * 0.2 + k * 0.08), u(0.58 - t * 0.1 - k * 0.08), u(0.016), u(0.016));
+    }
+    g.fillStyle = ink(P2.rgba(C.ink, 0.3), 'print');                   // the stitch line round the sole
+    for (let i = 0; i < 22; i++) D.ell(g, ux(-0.43 + i * 0.043), u(0.285 + i * 0.0022), u(0.012), u(0.006));
+  }, { w: 1.25 * len, h: 0.78 * len, name: 'sneaker' });
 };
-const toeCard = (len) => P2.fromDrawing((g) => {
-  D.rect(g, -0.32, 0, 0.64, 0.1, 0.05);
-  D.poly(g, [[-0.32, 0.06], [-0.26, 0.3], [0.02, 0.34], [0.28, 0.22], [0.32, 0.08]]);
-}, { w: 0.72, h: 0.4, name: 'toe' }).map(([x, y]) => [x * len, y * len]);
+const toeCard = (len) => P2.fromDrawing((g) => {   // the toe cap as its own card, a little in front of the upper
+  D.rect(g, -0.18, 0, 0.36, 0.08, 0.04);
+  D.ell(g, 0, 0.12, 0.18, 0.1);
+}, { w: 0.42, h: 0.26, name: 'toe' }).map(([x, y]) => [x * len, y * len]);
 const paintToe = (P) => {
   feltBase(P, P2.shade(C.canvas, -0.05), 0.08);
   P.layer((g) => { const { box } = P; g.fillStyle = P2.shade(C.rubber, -0.14); g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.3 + 1); }, C.rubber, { rim: 0.6 });
   P.innerShade('#4a3a22', { alpha: 0.3, blurPx: 7 });
 };
 function sneaker(x, z, { yaw = 0, scale = 1, flip = false } = {}) {
-  const len = between(5.6, 6.2), lace = rnd() < 0.5 ? C.violet : C.cyan;
-  const pts = sneakerOutline(len).map(([px, py]) => [flip ? -px : px, py]);
+  const len = between(5.0, 5.5), lace = rnd() < 0.5 ? C.violet : C.cyan;
+  const [pts, paint] = sneakerPiece(len, lace, flip ? -1 : 1);
   const node = layeredCard([
-    { pts, paint: paintSneaker(lace) },
-    { pts: toeCard(len).map(([px, py]) => [(flip ? -px : px) + (flip ? -1 : 1) * len * 0.1, py]), z: 0.46, paint: paintToe },
+    { pts, paint },
+    { pts: toeCard(len).map(([px, py]) => [(flip ? -1 : 1) * (px + len * 0.3), py + len * 0.12]), z: 0.4, paint: paintToe },
   ], H.cardOpts(x, z, scale, null, RES));
   return popup(null, null, { node, height: len * 0.52, x, z, yaw, scale, solid: len * 0.3 });
 }
-
-// a spool of lace, upright and round, so it is a slotted CROSS of two printed planes (law 1): a flanged profile with
-// the wound lace between the flanges. The fill's spools are these; only the three hero spools are folded cylinders.
-const spoolProfile = (w, h) => P2.fromDrawing((g) => {
-  D.rect(g, -0.52, 0, 1.04, 0.26, 0.09);                               // the lower flange: fat and rounded
-  D.rect(g, -0.52, 0.74, 1.04, 0.26, 0.09);                            // the upper flange
-  D.rect(g, -0.3, 0.2, 0.6, 0.62, 0.04);                               // the wound lace between them: the waist
-}, { w: 1.15, h: 1.1, name: 'spool' }).map(([x, y]) => [x * w, y * h]);
-const paintSpoolCard = (col) => (P) => {
-  const { box } = P;
-  feltBase(P, P2.shade(col, -0.06), 0.1);
-  P.layer((g) => {                                                     // the two cream flanges: the pale value step
-    g.fillStyle = C.cream;
-    g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.27 + 1);
-    g.fillRect(box.x0 - 1, box.y1 - box.h * 0.26, box.w + 2, box.h * 0.27);
-  }, C.cream, { rim: 0.9 });
-  P.marks('stripe', { color: P2.shade(col, -0.3), alpha: 0.45, size: 0.085, region: { ...box, y0: box.y0 + box.h * 0.3, y1: box.y1 - box.h * 0.3 } });
-  P.draw((g) => {                                                      // the core hole in each flange: what says 'spool'
-    g.fillStyle = P2.rgba('#4a3a28', 0.75);
-    for (const t of [0.13, 0.87]) { g.beginPath(); g.ellipse(box.x0 + box.w * 0.5, box.y0 + box.h * t, box.w * 0.07, box.h * 0.035, 0, 0, 7); g.fill(); }
-  });
-  P.layer((g) => {                                                     // the loose end of the lace over the wind
-    g.strokeStyle = C.cream; g.lineWidth = box.h * 0.055; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(box.x0 + box.w * 0.24, box.y0 + box.h * 0.34); g.quadraticCurveTo(box.x0 + box.w * 0.5, box.y0 + box.h * 0.66, box.x0 + box.w * 0.76, box.y0 + box.h * 0.4); g.stroke();
-  }, C.cream, { lip: 0.8 });
-  P.draw((g) => { g.fillStyle = P2.rgba(C.cyan, 0.7); for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(box.x0 + box.w * (0.26 + k * 0.16), box.y0 + box.h * 0.26, box.h * 0.022, 0, 7); g.fill(); } });
-  P.innerShade(P2.shade(col, -0.6), { alpha: 0.36, blurPx: 9 });
-};
 
 // the three hero spools: a short folded cylinder (prismFold on an ngon), the lace wound between pale flanges
 const paintSpoolWall = (col) => (P) => {
@@ -327,6 +291,27 @@ const paintSwatch = (c) => (P) => {
 };
 
 // a coil of lace wound flat: a disc card, the wind in three values spiralling in to a dark core
+const paintRoll = (col) => (P) => {
+  const { box } = P, cx = box.x0 + box.w * 0.3, cy = box.y0 + box.h * 0.5, R = box.h * 0.4;
+  feltBase(P, P2.shade(col, 0.04), 0.1);
+  P.layer((g) => {                                                     // the wound body: bands along the roll
+    g.fillStyle = P2.shade(col, -0.24);
+    for (let k = 0; k < 4; k++) g.fillRect(box.x0 + box.w * (0.36 + k * 0.16), box.y0 + box.h * 0.1, box.w * 0.07, box.h * 0.8);
+  }, P2.shade(col, -0.24), { lip: 0.9 });
+  P.layer((g) => { g.fillStyle = C.cream; g.beginPath(); g.ellipse(cx, cy, R * 0.92, R, 0, 0, 7); g.fill(); }, C.cream, { rim: 0.9, lip: 1 });   // the end of the roll
+  P.layer((g) => {                                                     // the spiral wound into that end
+    g.strokeStyle = P2.shade(col, -0.1); g.lineWidth = R * 0.2;
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(cx, cy, R * (0.66 - k * 0.22), k * 1.1, k * 1.1 + 5.1); g.stroke(); }
+  }, P2.shade(col, -0.1), { lip: 0.8 });
+  P.layer((g) => { g.fillStyle = P2.shade(C.ink, 0.3); g.beginPath(); g.arc(cx, cy, R * 0.12, 0, 7); g.fill(); }, P2.shade(C.ink, 0.3), { lip: 0.5 });   // the dark core
+  P.draw((g) => {                                                      // the loose end taped down, and the aglet
+    g.strokeStyle = P2.rgba(C.cream, 0.85); g.lineWidth = Math.max(1.6 * P.px, box.h * 0.06);
+    g.beginPath(); g.moveTo(box.x1 - box.w * 0.22, box.y0 + box.h * 0.7); g.quadraticCurveTo(box.x1 - box.w * 0.06, box.y0 + box.h * 0.55, box.x1 - box.w * 0.1, box.y0 + box.h * 0.26); g.stroke();
+    g.fillStyle = P2.rgba(C.cyan, 0.9); g.beginPath(); g.arc(box.x1 - box.w * 0.1, box.y0 + box.h * 0.24, box.h * 0.055, 0, 7); g.fill();
+  });
+  P.innerShade(P2.shade(col, -0.6), { alpha: 0.36, blurPx: 9 });
+};
+
 const paintCoil = (col) => (P) => {
   const { box } = P, R = Math.min(box.w, box.h) / 2;
   feltBase(P, P2.shade(col, 0.04), 0.1);
@@ -395,9 +380,9 @@ const stamp = (name, x, z, o = {}) => {
 };
 function buildPools() {
   const cols = [C.violet, C.cyan, C.violetPale, C.violetDeep];
-  pool('spool', 4, (i) => { const w = 1.7 + i * 0.18; return [spoolProfile(w, w * 1.35), paintSpoolCard(cols[i])]; }, { res: 0.8, cross: true });
+  pool('roll', 4, (i) => { const w = 2.3 + i * 0.26; return [P2.shape.roundedRect(w, w * 0.56, 0.22).map(([x, y]) => [x, y + w * 0.28]), paintRoll(cols[i])]; });
   pool('hank', 4, (i) => { const r = P2.rng(61 + i), w = 3.0 + i * 0.3; return [P2.roughen(P2.shape.mound(r, { w, h: w * 0.48, lobes: 5, depth: 0.16 }), r), paintHank([C.violet, C.cyan, C.violetPale, P2.mix(C.violet, C.cream, 0.4)][i])]; });
-  pool('coil', 4, (i) => { const r = 1.15 + i * 0.16; return [P2.shape.ngon(22, r), paintCoil([C.violet, C.cyan, C.violetPale, C.violetDeep][i])]; });
+  pool('coil', 2, (i) => { const r = 1.15 + i * 0.16; return [P2.shape.ngon(22, r), paintCoil([C.violetPale, C.cyan][i])]; });
   pool('swatch', 3, (i) => { const w = 2.1 + i * 0.22; return [P2.shape.roundedRect(w, w * 0.78, 0.12).map(([x, y]) => [x, y + w * 0.39]), paintSwatch([C.violetDeep, C.violet, C.cyan][i])]; });
   for (const k of ['scissors', 'ruler', 'tape', 'jar', 'lid', 'needles']) pool(k, 1, () => K[k](), { res: 0.75 });
 }
@@ -418,12 +403,12 @@ const kindsFor = (n) => {
 };
 // a group: 4-7 DIFFERENT pieces tight together, the tall ones at the back
 function group(x, z, { n = 5, size = 1 } = {}) {
-  const lead = [rnd() < 0.35 ? 'spool' : 'coil', 'hank', rnd() < 0.4 ? 'swatch' : 'coil'];   // the swatch stacks stay occasional: a wall of rectangles reads as a demo
+  const lead = ['roll', 'hank', rnd() < 0.4 ? 'swatch' : 'roll'];   // the swatch stacks stay occasional: a wall of rectangles reads as a demo
   const bits = [...lead, ...kindsFor(Math.max(1, n - 3))].slice(0, n);
   clusterLayout(x, z, { n: bits.length, size: size * 5.0, seed: Math.round(x * 17 + z * 11) & 1023 }).forEach((c, i) => {
     if (!free(c.x, c.z, 0.3)) return;
     const k = bits[i], sc = c.scale * size;
-    if (k === 'spool') stamp('spool', c.x, c.z, { cross: true, scale: sc });
+    if (k === 'roll') stamp('roll', c.x, c.z, { yaw: c.yaw * 0.6, scale: sc });
     else if (k === 'coil') stamp('coil', c.x, c.z, { yaw: c.yaw * 0.5, scale: sc });
     else if (k === 'hank') stamp('hank', c.x, c.z, { yaw: c.yaw, scale: sc, sway: 0.5 });
     else if (k === 'swatch') stamp('swatch', c.x, c.z, { yaw: c.yaw, scale: sc, sway: 0.4 });
@@ -438,7 +423,7 @@ if (flags.TEST) {
   spoolCylinder(6.6, -4.2, { r: 1.5, h: 2.0, col: C.violet, seed: 5 });
   hankStack(-1.4, -3.4, { yaw: 0.2 });
   stamp('scissors', 5.2, -7.8, { yaw: 0.3 });
-  stamp('spool', -4.8, -6.4, { cross: true, scale: 1.1 });
+  stamp('roll', -4.8, -6.4, { scale: 1.1 });
 } else {
   buildWorld();
 }
@@ -449,7 +434,8 @@ function buildWorld() {
   spoolCylinder(SPOOL_AT[0], SPOOL_AT[1], { r: 2.5, h: 2.9, col: C.violet, seed: 3, yaw: 0.2 }); mark(SPOOL_AT[0], SPOOL_AT[1], 3.4);
   // the shelf box back left, with spools and two cones on the floor beside it
   boxPiece(-27, -30, { w: 9.5, d: 5, h: 7.5, col: C.kraft, seed: 51, yaw: 0.12, label: true }); mark(-27, -30, 6.4);
-  for (const [dx, dz, s] of [[-6.5, 1, 1.15], [-4.2, 2.6, 0.95], [5.6, 1.8, 1.05]]) stamp('spool', -27 + dx, -30 + dz + 5, { cross: true, scale: s });
+  for (const [dx, dz, r, hh, col, sd] of [[-6.5, 1, 1.25, 1.5, C.cyan, 61], [-4.2, 2.6, 1.0, 1.2, C.violetPale, 62], [5.6, 1.8, 1.15, 1.4, C.violet, 63]])
+    spoolCylinder(-27 + dx, -30 + dz + 5, { r, h: hh, col, seed: sd, yaw: rnd() * 0.6 });
   cone(-19.5, -24.5, { r: 1.1, h: 2.6, col: C.cyan, seed: 71 }); mark(-19.5, -24.5, 1.8);
   cone(-17.2, -26.4, { r: 0.95, h: 2.2, col: C.violetDeep, seed: 72 }); mark(-17.2, -26.4, 1.6);
   // the shoebox stack back right: three boxes stepped, a lid leaning on the lowest
@@ -463,6 +449,9 @@ function buildWorld() {
   sneaker(SUBJECT[0] - 1.2, SUBJECT[1] + 1.0, { yaw: -0.4, scale: 1.3 });
   sneaker(SUBJECT[0] + 5.0, SUBJECT[1] - 2.4, { yaw: -0.26, scale: 1.3, flip: true });
   mark(SUBJECT[0] + 1.8, SUBJECT[1] - 0.7, 4.8);
+  for (const [sx, sz, r, hh, col, sd] of [[-1.5, -14.5, 1.3, 1.6, C.cyan, 64], [13.8, -4.2, 1.15, 1.45, C.violetPale, 65]]) {
+    spoolCylinder(sx, sz, { r, h: hh, col, seed: sd, yaw: 0.3 }); mark(sx, sz, 2.0);
+  }
   // the potted plant on the corner of the mat: a crossed card (upright and round: two planes slotted at 90 deg)
   popup(...K.plant(), { x: -22, z: -6, cross: true, scale: 1.25, sway: 0.6, solid: 1.0 }); mark(-22, -6, 2.6);
   // the crates along the near edge
@@ -488,7 +477,7 @@ function buildWorld() {
     const x = gx + (rnd() - 0.5) * 2.6, z = gz + (rnd() - 0.5) * 2.6, b = busy(x, z);
     if (!H.inFrame(x, z, 0.12, 3) || b < 0.26 || !free(x, z, 1.0) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.9)) continue;
     placed.push([x, z]);
-    if (b > 0.58 && !inMat(x, z)) stamp(rnd() < 0.4 ? 'spool' : 'coil', x, z, { cross: rnd() < 0.4, scale: 0.85 + rnd() * 0.4 });
+    if (b > 0.58 && !inMat(x, z)) stamp(rnd() < 0.25 ? 'coil' : 'roll', x, z, { yaw: (rnd() - 0.5) * 0.7, scale: 0.85 + rnd() * 0.4 });
     else group(x, z, { n: 4 + Math.floor(rnd() * 3), size: 1.05 });
   }
   // the small bits between the groups, never in the mat's clearings
@@ -498,7 +487,7 @@ function buildWorld() {
     if (!H.inFrame(x, z, 0.05, 1) || b < 0.28 || !free(x, z, 0.4) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 1.75)) continue;
     placed.push([x, z]);
     const q = rnd();
-    if (q < 0.26) stamp('coil', x, z, { yaw: (rnd() - 0.5) * 0.4, scale: 0.6 + rnd() * 0.3 });
+    if (q < 0.26) stamp('roll', x, z, { yaw: (rnd() - 0.5) * 0.6, scale: 0.6 + rnd() * 0.3 });
     else if (q < 0.42) stamp('hank', x, z, { yaw: (rnd() - 0.5) * 0.8, scale: 0.6 + rnd() * 0.25, sway: 0.5 });
     else if (q < 0.56) stamp('swatch', x, z, { yaw: (rnd() - 0.5) * 0.8, scale: 0.52 + rnd() * 0.18, sway: 0.4 });
     else stamp(SMALL[Math.floor(rnd() * SMALL.length)], x, z, { yaw: (rnd() - 0.5) * 0.9, scale: 0.6 + rnd() * 0.3 });
@@ -509,13 +498,13 @@ function buildWorld() {
     const x = gx + (rnd() - 0.5) * 1.8, z = gz + (rnd() - 0.5) * 1.8;
     if (!inMat(x, z) || !H.inFrame(x, z, 0.05, 1) || !free(x, z, 0.3) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 1.9)) continue;
     placed.push([x, z]);
-    stamp(rnd() < 0.55 ? 'coil' : 'swatch', x, z, { yaw: (rnd() - 0.5) * 0.7, scale: 0.46 + rnd() * 0.2 });
+    stamp(rnd() < 0.55 ? 'roll' : 'swatch', x, z, { yaw: (rnd() - 0.5) * 0.7, scale: 0.46 + rnd() * 0.2 });
   }
   // big blurred pieces across THIS frame's bottom edge, a few units nearer than the page there: the miniature scale
   rnd = P2.rng(606);
-  for (const [sx, dz, s, kind] of [[-1.02, 4.6, 2.3, 'spool'], [-0.32, 6.0, 2.0, 'hank'], [1.02, 5.4, 2.5, 'spool'], [0.42, 7.4, 1.8, 'hank']]) {
+  for (const [sx, dz, s, kind] of [[-1.02, 4.6, 2.3, 'roll'], [-0.32, 6.0, 2.0, 'hank'], [1.02, 5.4, 2.5, 'roll'], [0.42, 7.4, 1.8, 'hank']]) {
     const p = H.groundAt(sx, -1); if (!p) continue;
-    stamp(kind, p.x, p.z + dz, { cross: kind === 'spool', scale: s, yaw: kind === 'hank' ? (rnd() - 0.5) * 0.5 : undefined });
+    stamp(kind, p.x, p.z + dz, { scale: s, yaw: (rnd() - 0.5) * 0.5 });
   }
 }
 
