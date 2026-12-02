@@ -34,6 +34,7 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { layeredCard, prismFold, clusterLayout } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
+import { polarCameraPos, checkContinuity } from 'papercraft/lib/paper-motion.js';
 import { createHarness } from './harness.js';
 
 // ---- 1. palette ----------------------------------------------------------------------------------------------------
@@ -59,6 +60,7 @@ const H = createHarness({
   lens: { ao: 1.75, aoRadius: 1.9, aoTint: '#4a2a10', exposure: 0.78, contrast: 1.2, shadowLift: 0.0, vignette: 0.07 },
   focus: [railX(-12), 1.4, -12], subject: [railX(-12), -12],
   roam: true,                                   // every stop is looked at from its own camera: print every row fully
+  autoOpen: false, crossTurn: 40,               // the film raises the world itself, on a cue (motion.md section 11)
 });
 const { flags } = H;
 let RES = 1;
@@ -67,6 +69,17 @@ const D = P2.draw2;
 let rnd = P2.rng(907);
 const between = (a, b) => a + rnd() * (b - a);
 const feltBase = (P, c, k = 0.1) => { P.gradient(P2.shade(c, k), P2.shade(c, -k * 1.6), 0.45); P.felt(0.5); };
+const lift = (h, y) => { h.group.position.y += y; return h; };        // popup's base is for the walk field only
+const TRAIN = [], TRAIN_Z0 = STOPS.yard + 5.4;                        // where the locomotive stands at t = 0
+// a piece that rides the rail: its place along the train and to one side of the track, kept so the film can move it
+const ride = (h, zAt, side = 0) => { TRAIN.push({ h, along: TRAIN_Z0 - zAt, side, y: h.group.position.y }); return h; };
+const placeTrain = (headZ) => {
+  for (const p of TRAIN) {
+    const z = headZ - p.along, yaw = railDir(z);
+    p.h.group.position.set(railX(z) + p.side * Math.cos(yaw), p.y, z - p.side * Math.sin(yaw));
+    p.h.group.rotation.y = yaw;
+  }
+};
 
 // ---- 2. the printed ground: the rail woven like a flat lace -------------------------------------------------------
 H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn, band, ribbon, drifts }) => {
@@ -287,20 +300,25 @@ const paintWagonSide = (col) => (P) => {
 // one car: a folded body on the rail at z, turned along it, with whatever it carries standing on its deck
 function car(z, { w = 4.6, d = 2.3, h = 1.5, col = C.kraft, loco = false, seed = 31, cargo = null, open: openTop = false } = {}) {
   const x = railX(z), yaw = railDir(z);
+  const fwd = (dd) => [x + Math.sin(yaw) * dd, z + Math.cos(yaw) * dd];   // along the track, not across it
   const node = prismFold([[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]], { h, roof: openTop ? 'none' : 'flat', paper: H.paper, seed, center: true,
     paints: { wall: loco ? paintLocoSide : paintWagonSide(col), roof: paintBoxLid(loco ? C.violet : col) }, print: H.cardOpts(x, z) });
   const handle = popup(null, null, { node, height: h, x, z, yaw, solid: w * 0.4 });
-  if (loco) {                                                          // the boiler, the cab and the funnel ride on it
-    const boiler = prismFold(P2.shape.ngon(10, 0.95), { h: 2.9, roof: 'flat', paper: H.paper, seed: seed + 1, center: true,
+  ride(handle, z);
+  if (loco) {                                                          // the boiler, the funnel and the cab, ON the body
+    const bz = fwd(1.0);
+    const boiler = prismFold(P2.shape.ngon(10, 0.95), { h: 1.9, roof: 'flat', paper: H.paper, seed: seed + 1, center: true,
       paints: { wall: paintSpoolWall(C.violet), roof: paintSpoolTop(C.violet) }, print: H.cardOpts(x, z) });
-    popup(null, null, { node: boiler, height: 2.9, x: x + Math.cos(yaw) * 0.9, z: z - Math.sin(yaw) * 0.9, yaw, base: h, level: true });
-    const funnel = prismFold(P2.shape.ngon(8, 0.3), { h: 1.0, roof: 'flat', paper: H.paper, seed: seed + 2, center: true,
+    ride(lift(popup(null, null, { node: boiler, height: 1.9, x: bz[0], z: bz[1], yaw, level: true }), h), z + 1.0);
+    const fz = fwd(1.9);
+    const funnel = prismFold(P2.shape.ngon(8, 0.34), { h: 1.1, roof: 'flat', paper: H.paper, seed: seed + 2, center: true,
       paints: { wall: (P) => { feltBase(P, C.ink, 0.18); P.layer((g) => { const { box } = P; g.fillStyle = C.cream; g.fillRect(box.x0 - 1, box.y1 - box.h * 0.2, box.w + 2, box.h * 0.22); }, C.cream, { rim: 0.8 }); P.innerShade('#140e08', { alpha: 0.4, blurPx: 6 }); },
         roof: (P) => { feltBase(P, P2.shade(C.ink, 0.2), 0.12); P.innerShade('#140e08', { alpha: 0.3, blurPx: 5 }); } }, print: H.cardOpts(x, z) });
-    popup(null, null, { node: funnel, height: 1.0, x: x + Math.cos(yaw) * 2.0, z: z - Math.sin(yaw) * 2.0, yaw, base: h + 2.9, level: true });
-    boxPiece(x - Math.cos(yaw) * 1.4, z + Math.sin(yaw) * 1.4, { w: 1.5, d: d * 0.92, h: 2.4, col: C.violetDeep, yaw, seed: seed + 3, base: h, win: true });
+    ride(lift(popup(null, null, { node: funnel, height: 1.1, x: fz[0], z: fz[1], yaw, level: true }), h + 1.9), z + 1.9);
+    const cz = fwd(-1.3);
+    ride(lift(boxPiece(cz[0], cz[1], { w: 1.8, d: d * 0.92, h: 2.2, col: C.violetDeep, yaw, seed: seed + 3, win: true }), h), z - 1.3);
   }
-  if (cargo) cargo(x, z, yaw, h);
+  if (cargo) cargo(x, z, yaw, h, fwd);
   return handle;
 }
 
@@ -349,9 +367,11 @@ function buildWorld() {
   car(Z0 + 5.4, { loco: true, seed: 41 });
   [[Z0 + 0.6, C.violetDeep, 43, C.violet], [Z0 - 4.6, C.violetDeep, 45, C.cyan], [Z0 - 9.8, C.violetDeep, 47, C.violetPale]].forEach(([z, col, seed, load]) => {
     // open wagons: the load is what the camera sees from above, so the spools stand inside, proud of the sides
-    car(z, { w: 4.4, d: 2.3, h: 1.3, col, seed, open: true, cargo: (x, cz, yaw) => {
-      spool(x - Math.cos(yaw) * 1.0, cz + Math.sin(yaw) * 1.0, { r: 0.95, h: 2.0, col: load, seed: seed + 1, yaw });
-      spool(x + Math.cos(yaw) * 1.0, cz - Math.sin(yaw) * 1.0, { r: 0.95, h: 2.0, col: P2.shade(load, -0.18), seed: seed + 2, yaw });
+    car(z, { w: 4.4, d: 2.3, h: 1.3, col, seed, open: true, cargo: (x, cz, yaw, ch, fwd) => {
+      for (const [dd, c, sd] of [[-1.0, load, seed + 1], [1.0, P2.shade(load, -0.18), seed + 2]]) {
+        const [sx, sz] = fwd(dd);
+        ride(lift(spool(sx, sz, { r: 0.95, h: 1.7, col: c, seed: sd, yaw }), ch * 0.45), z + dd);
+      }
     } });
     mark(railX(z), z, 3.6);
   });
@@ -389,7 +409,7 @@ function buildWorld() {
       const rack = boxPiece(rx, rz, { w: 7.0 - k * 0.6, d: 1.6, h: rh, col: C.wood, yaw: yaw + 0.05 * k, seed: 61 + k });
       for (let i = 0; i < 3; i++) {                                     // the rolls stand on the rack's deck
         const t = (i - 1) * 2.2, ox = rx - t * Math.sin(yaw), oz = rz + t * Math.cos(yaw);
-        stamp('roll', ox, oz, { scale: 0.95, yaw: yaw + (rnd() - 0.5) * 0.25, base: rh, level: true, order: rack.order + 0.5 });
+        lift(stamp('roll', ox, oz, { scale: 0.95, yaw: yaw + (rnd() - 0.5) * 0.25, level: true, order: rack.order + 0.5 }), rh);
       }
       mark(rx, rz, 4.2);
     }
@@ -478,5 +498,45 @@ if (!flags.TEST) {
   H.onStep((t, dt) => life.update(dt, H.target));
   H.onRestart(() => life.reset(H.target));
 }
+
+
+// ---- 7. the film: three shots, 12 s at 30 fps, the train running the length of the line --------------------------
+// Shot A (0-4 s)  the platform: the world folds up, the camera trucks past a pair with a tired lace.
+// Shot B (4-8 s)  the line: the train runs, the camera beside it.
+// Shot C (8-12 s) the arrival: the train pulls in, the camera booms back to the pair, laced.
+const FILM = { len: 12, fps: 30, cuts: [4, 8] };
+const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+const trainZ = (t) => TRAIN_Z0 + (17.5 - TRAIN_Z0) * ease(3.8, 11.4, t);
+const railPt = (z, side = 0) => { const yaw = railDir(z); return [railX(z) + side * Math.cos(yaw), z - side * Math.sin(yaw)]; };
+
+function shot(t) {
+  if (t < FILM.cuts[0]) {                                              // A: a slow truck past the platform
+    const u = ease(0, 4, t), sp = H.spots.platform || [railX(STOPS.platform), STOPS.platform];
+    return { tgt: [sp[0], 1.6, sp[1]], azim: -0.52 + 0.34 * u, pitchDeg: 48 - 2 * u, dist: 66 - 8 * u };
+  }
+  if (t < FILM.cuts[1]) {                                              // B: beside the running train
+    const u = ease(4, 8, t), z = trainZ(t) - 2.2, [px, pz] = railPt(z, 1.5);
+    return { tgt: [px, 1.8, pz], azim: 0.30 + 0.12 * u, pitchDeg: 46, dist: 58 - 6 * u };
+  }
+  const u = ease(8, 12, t), sp = H.spots.arrival || [railX(STOPS.arrival), STOPS.arrival];   // C: boom back to the pair
+  const z = trainZ(t), [px, pz] = railPt(z, 0);
+  return { tgt: [px + (sp[0] - px) * u, 1.7, pz + (sp[1] - pz) * u], azim: 0.42 - 0.3 * u, pitchDeg: 45 + 5 * u, dist: 52 + 24 * u };
+}
+const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
+const check = checkContinuity(cam, { duration: FILM.len, fps: FILM.fps, cuts: FILM.cuts });
+if (!check.ok) console.warn('papercraft: the camera path jumps', check.issues);
+
+H.setCameraController((t, dt, ctx) => {
+  placeTrain(trainZ(t));                                               // the train rides the rail on the fixed clock
+  const c = cam(t);
+  ctx.target.set(c.tgt[0], c.tgt[1], c.tgt[2]);
+  ctx.camera.position.set(c.pos[0], c.pos[1], c.pos[2]);
+  ctx.camera.lookAt(ctx.target);
+  ctx.setFocus(c.tgt[0], c.tgt[1], c.tgt[2]);
+  ctx.fitShadow(ctx.lights, ctx.target);
+});
+H.cue(0.25, () => H.setOpen(true));                                    // the one reveal: the world folds up at the platform
+H.onRestart(() => placeTrain(TRAIN_Z0));
+placeTrain(TRAIN_Z0);
 
 H.start();

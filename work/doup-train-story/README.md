@@ -23,6 +23,30 @@ Design → Craft → Made in Taiwan。只保留自己寫的 `scene.js` 與 `inde
 
 鐵軌本身是一雙鞋帶——兩條軌是扁織紋，枕木是帶孔的橫檔，貫穿四格當引導線。
 
+## 影片版（`frames/film.mp4`）
+
+1080x1920、12 秒、30 fps、360 幀、25 MB、無聲。三個鏡頭，切點在 4 s 與 8 s：
+
+| 時間 | 鏡頭 | 內容 |
+|---|---|---|
+| 0–4 s | 月台橫移 | 世界在 0.25 s 整個折起來（唯一一次 reveal），鏡頭掠過一雙舊帶的鞋 |
+| 4–8 s | 跟車 | 火車沿軌道行駛，經過色彩調車場與織帶工坊 |
+| 8–12 s | 拉遠收尾 | 火車進站停下，鏡頭升高拉遠到換好帶的那雙鞋 |
+
+火車是真的在動：`TRAIN` 記錄每個零件在列車上的縱向／橫向位置，`placeTrain(headZ)` 每幀依
+`railX/railDir` 重算位置與偏航，由固定時鐘驅動（`H.setCameraController` 內），所以每次算圖完全重現。
+`checkContinuity` 檢查過三個鏡頭的連續性，沒有跳點。
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers python3 <patched-capture.py> work/doup-train-story "film:timeline=12,30" --size reel --verify-frames 4
+```
+
+在這個無 GPU 容器裡，360 幀約 18 分鐘。
+
+**順帶修掉的一個 bug**：`popup` 的 `base` 參數只餵給 walk field，不會抬升物件，所以原本火車頭的
+鍋爐、煙囪、駕駛室其實都躺在地上。現在改成建完後直接調 `h.group.position.y`。
+另外原本「往前 1 公尺」的位移寫成 `(cos, -sin)`，那是這條軌道的**法線**方向，等於把零件往旁邊擺，已改為 `(sin, cos)`。
+
 ## 重建與算圖
 
 環境設定與容器的三個繞道同 `work/doup-paper-test/README.md`（本地 three.js、
