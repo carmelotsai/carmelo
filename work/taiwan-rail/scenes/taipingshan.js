@@ -74,12 +74,18 @@ pool('cypress', 3, K.conifer, { cross: true }); pool('treeFern', 2, treeFern); p
 const SIGN_SIDE = -4.8, signYaw = tDir(SIGN_Z) - 0.9;
 const SIGHT = (() => { const [sx, sz] = tPt(SIGN_Z, -1.8); return { x0: sx, z0: sz, x1: sx + Math.sin(signYaw) * 30, z1: sz + Math.cos(signYaw) * 30 }; })();
 const inSight = (x, z) => { const { x0, z0, x1, z1 } = SIGHT, dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 6.5; };
+const SPEED = 2.6, OFF = 0.36, DIST = 42, PITCH = 40;
+const inShotB = (x, z) => {   // the side-truck camera's sightline to the train (shot B, 4-8 s): nothing tall in it
+  for (let t = 4; t <= 8; t += 0.5) { const zt = ENGINE_Z + SPEED * t + 0.3, a = tDir(zt) - Math.PI / 2 + OFF, h = DIST * Math.cos(PITCH * Math.PI / 180);
+    const x0 = tX(zt), z0 = zt, dx = Math.sin(a) * h, dz = Math.cos(a) * h, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (h * h)));
+    if (Math.hypot(x - x0 - dx * u, z - z0 - dz * u) < 5.5) return true; }
+  return false; };
 const placed = [];
 const cellSeed = (gx, gz, salt) => (Math.imul(Math.round(gx * 10), 73856093) ^ Math.imul(Math.round(gz * 10), 19349663) ^ Math.imul(salt, 83492791)) >>> 0;
 for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 56; gx += 3.6) {          // tall cypress, close and dense
   rnd = P2.rng(cellSeed(gx, gz, 11));
   const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, d = K.tDist(x, z);
-  if (d < 6.2 || d > 34 || inSight(x, z) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.8)) continue;
+  if (d < 6.2 || d > 34 || inSight(x, z) || inShotB(x, z) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.8)) continue;
   placed.push([x, z]);
   if (rnd() < 0.78) stamp('cypress', x, z, { cross: true, sway: 0.3, scale: 1.15 + rnd() * 0.45 });
   else stamp('treeFern', x, z, { sway: 0.5, scale: 1.0 + rnd() * 0.3 });

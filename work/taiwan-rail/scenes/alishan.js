@@ -18,13 +18,13 @@ import { createHarness, MOODS } from '../harness.js';
 import { createRailKit } from '../rail-kit.js';
 import { polarCameraPos, checkContinuity } from 'papercraft/lib/paper-motion.js';
 
-const C = { floor: '#6d7a52', moss: '#7d8a5a', cypress: '#4e6a4a', trunk: '#8a5a3c', cloud: '#fbf4e6', cloudB: '#f3e2c8', peak: '#6f7fa8', peakB: '#8a96b8', sun: '#ffd27a', wood: '#9a6a42', roof: '#7a3a2a', ballast: '#bdb39e' };
+const C = { floor: '#6d7a52', moss: '#7d8a5a', cypress: '#4e6a4a', trunk: '#8a5a3c', cloud: '#ffffff', cloudB: '#fcf1e2', peak: '#7d8cc0', peakB: '#a2acd0', sun: '#ffd27a', wood: '#9a6a42', roof: '#7a3a2a', ballast: '#bdb39e' };
 const tX = (z) => -3 + z * 0.15 + Math.sin(z * 0.07 + 0.8) * 2.6;
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
 const EDGE = (z) => tX(z) + 7.5 + Math.sin(z * 0.17) * 1.0;          // the ridge edge on the +x side; clouds beyond
 const ENGINE_Z = -24, LEN = 11, SIGN_Z = 6;
 
-const SUNRISE = { ...MOODS.golden, dir: [0.8, 0.42, 0.45], post: { ...MOODS.golden.post, haze: '#f0caa0', hazeStart: 20, hazeEnd: 90, hazeAmount: 0.45, vignette: 0.1, vignetteColor: '#3a2418' } };
+const SUNRISE = { ...MOODS.golden, dir: [-0.7, 0.55, 0.45], post: { ...MOODS.golden.post, haze: '#f6dcc0', hazeStart: 20, hazeEnd: 90, hazeAmount: 0.45, vignette: 0.1, vignetteColor: '#3a2418' } };
 const H = createHarness({
   ground: C.floor, stock: '#f6efe2',
   bounds: { x0: -60, x1: 90, z0: -80, z1: 36 },
@@ -55,11 +55,11 @@ H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn, band, ribbon, drifts }) =>
 // ---- the finale's pieces -------------------------------------------------------------------------------------------
 const peaks = (col, seed) => (P) => { const { box } = P; feltBase(P, col, 0.1); P.layer((g) => { g.fillStyle = P2.shade(col, 0.18); const r = P2.rng(seed); for (let q = 0; q < 6; q++) { const x = box.x0 + box.w * (0.1 + q * 0.15 + r() * 0.05); g.beginPath(); g.moveTo(x, box.y1 - box.h * 0.05); g.lineTo(x + box.w * 0.05, box.y0 + box.h * 0.4); g.lineTo(x - box.w * 0.02, box.y0 + box.h * 0.45); g.closePath(); g.fill(); } }, P2.shade(col, 0.18), { lip: 0.8, rim: 0.7 }); P.innerShade(P2.shade(col, -0.5), { alpha: 0.25, blurPx: 10 }); };
 const ridgePts = (w, h, n, seed) => { const r = P2.rng(seed), p = [[w / 2, 0]]; for (let i = 1; i < n; i++) { const t = i / n, x = w / 2 - t * w; p.push([x, h * (0.35 + 0.65 * Math.abs(Math.sin(t * Math.PI * (2 + r()) + seed))) * (0.6 + 0.4 * r())]); } p.push([-w / 2, 0]); return p; };
-const cloudBank = (col) => (P) => { const { box } = P; feltBase(P, col, 0.06); P.layer((g) => { g.fillStyle = '#ffffff'; for (let q = 0; q < 14; q++) { g.beginPath(); g.arc(box.x0 + box.w * (q / 14 + 0.03), box.y1 - box.h * 0.25, box.h * 0.22, 0, 7); g.fill(); } }, '#ffffff', { lip: 0.6, rim: 0.9 }); P.innerShade('#c89a78', { alpha: 0.25, blurPx: 12 }); };
+const cloudBank = (col) => (P) => { const { box } = P; feltBase(P, col, 0.06); P.layer((g) => { g.fillStyle = '#ffffff'; for (let q = 0; q < 14; q++) { g.beginPath(); g.arc(box.x0 + box.w * (q / 14 + 0.03), box.y1 - box.h * 0.25, box.h * 0.22, 0, 7); g.fill(); } }, '#ffffff', { lip: 0.6, rim: 0.9 }); P.innerShade('#d8b8a0', { alpha: 0.18, blurPx: 12 }); };
 const cloudPts = (w, h, seed) => { const r = P2.rng(seed), p = [[w / 2, 0]]; const n = 9; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI, rr = 0.55 + r() * 0.45; p.push([Math.cos(a) * w / 2 * 0.95, Math.sin(a) * h * rr + h * 0.15]); } p.push([-w / 2, 0]); return p; };
 // the sacred tree: a vast gnarled trunk, split and hollow-crowned, with sprays of green
 const sacredTree = () => [P2.fromDrawing((g) => { D.poly(g, [[-1.6, 0], [1.6, 0], [1.1, 1.5], [1.2, 5.5], [0.4, 6.2], [0.2, 5.0], [-0.3, 6.6], [-1.0, 5.6], [-1.2, 1.5]]); D.ell(g, 1.6, 6.5, 1.1, 1.1); D.ell(g, -1.4, 6.8, 1.2, 1.2); D.ell(g, 0, 7.4, 1.0, 1.0); }, { w: 6, h: 9, name: 'sacred' }).map(([x, y]) => [x * 1.35, y * 1.35]),
-  (P) => { const { box } = P; feltBase(P, C.trunk, 0.12); P.layer((g) => { g.fillStyle = C.cypress; for (const [cx, cy, r] of [[1.6, 6.5, 1.1], [-1.4, 6.8, 1.2], [0, 7.4, 1.0]]) { g.beginPath(); g.arc(cx * 1.35, box.y0 + cy * 1.35, r * 1.35, 0, 7); g.fill(); } }, C.cypress, { lip: 1, rim: 0.6 }); P.marks('hatch', { color: P2.shade(C.trunk, -0.35), alpha: 0.4, size: 0.05, region: { ...box, y1: box.y0 + box.h * 0.62 } }); P.layer((g) => { g.fillStyle = '#3e2a1e'; g.beginPath(); g.ellipse(0, box.y0 + box.h * 0.3, box.w * 0.08, box.h * 0.1, 0, 0, 7); g.fill(); }, '#3e2a1e', { lip: 0.7 }); P.innerShade('#2a1a10', { alpha: 0.32, blurPx: 9 }); }];
+  (P) => { const { box } = P; feltBase(P, C.trunk, 0.12); P.layer((g) => { g.fillStyle = '#6f8f52'; for (const [cx, cy, r] of [[1.6, 6.5, 1.1], [-1.4, 6.8, 1.2], [0, 7.4, 1.0]]) { g.beginPath(); g.arc(cx * 1.35, box.y0 + cy * 1.35, r * 1.35, 0, 7); g.fill(); } }, '#6f8f52', { lip: 1, rim: 0.6 }); P.marks('hatch', { color: P2.shade(C.trunk, -0.35), alpha: 0.4, size: 0.05, region: { ...box, y1: box.y0 + box.h * 0.62 } }); P.layer((g) => { g.fillStyle = '#3e2a1e'; g.beginPath(); g.ellipse(0, box.y0 + box.h * 0.3, box.w * 0.08, box.h * 0.1, 0, 0, 7); g.fill(); }, '#3e2a1e', { lip: 0.7 }); P.innerShade('#2a1a10', { alpha: 0.32, blurPx: 9 }); }];
 
 // ---- build -----------------------------------------------------------------------------------------------------------
 const ENG = K.train(ENGINE_Z, { coaches: 4 });
@@ -73,8 +73,8 @@ const SIGHT = (() => { const [sx, sz] = tPt(SIGN_Z, -1.8); return { x0: sx, z0: 
 const inSight = (x, z) => { const { x0, z0, x1, z1 } = SIGHT, dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 6.5; };
 
 // the far horizon beyond the cloud sea: blue peaks in two layers, the sun disc between them, cloud banks in front
-const SUN = (() => { const [x, z] = [EDGE(-30) + 52, -30]; const pts = []; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; pts.push([Math.cos(a) * 3.2, 3.2 + Math.sin(a) * 3.2]); }
-  const h = popup(pts, (P) => { feltBase(P, C.sun, 0.04); P.layer((g) => { const { box } = P; g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.34, 0, 7); g.fill(); }, '#fff2c8', { lip: 0.4 }); P.glow((g) => { const { box } = P; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.48, 0, 7); g.fill(); }); }, { x, z, yaw: -Math.PI / 2 + 0.25 });
+const SUN = (() => { const [x, z] = [EDGE(-44) + 40, -44]; const pts = []; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; pts.push([Math.cos(a) * 5, 5 + Math.sin(a) * 5]); }
+  const h = popup(pts, (P) => { feltBase(P, C.sun, 0.04); P.layer((g) => { const { box } = P; g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.34, 0, 7); g.fill(); }, '#fff2c8', { lip: 0.4 }); P.glow((g) => { const { box } = P; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.48, 0, 7); g.fill(); }); }, { x, z, yaw: -0.65 });
   return { h, y0: h.group.position.y }; })();
 for (const [off, z, w, hgt, col, seed] of [[60, -46, 46, 11, C.peak, 3], [58, -6, 50, 10, C.peak, 5], [62, 22, 40, 9, C.peak, 7], [44, -40, 38, 7, C.peakB, 9], [42, -2, 44, 6.5, C.peakB, 11], [46, 26, 34, 6, C.peakB, 13]]) {
   popup(ridgePts(w, hgt, 22, seed), peaks(col, seed), { x: EDGE(z) + off, z, yaw: -Math.PI / 2 + 0.2, solid: 0 }); }
@@ -89,7 +89,7 @@ for (let k = 0; k < 14; k++) { rnd = P2.rng(900 + k); const z = -74 + k * 7.6 + 
   for (let k = 0; k < 3; k++) { const zk = pz - 4 + k * 4.05, [qx, qz] = tPt(zk, -3.9), qy = tDir(zk);
     popup(null, null, { node: prismFold([[-1.4, 0], [1.4, 0], [1.4, -4.1], [-1.4, -4.1]], { h: 0.5, roof: 'flat', paper: H.paper, seed: 6600 + k, center: true, paints: { wall: (P) => { feltBase(P, '#b8ab94', 0.08); P.innerShade('#3c382f', { alpha: 0.26, blurPx: 7 }); }, roof: (P) => { const { box } = P; feltBase(P, '#cfc2a8', 0.08); P.layer((g) => { g.fillStyle = '#e8c84a'; g.fillRect(box.x1 - box.w * 0.12, box.y0 - 1, box.w * 0.1, box.h + 2); }, '#e8c84a', { lip: 0.6 }); P.innerShade('#3c382f', { alpha: 0.24, blurPx: 7 }); } }, print: { pxPerUnit: 40 } }), height: 0.5, x: qx, z: qz, yaw: qy, solid: 0 });
     K.clearOfTrain(`platform ${k}`, qx, qz, qy, 2.8, 4.1); }
-  const [sx, sz] = tPt(pz - 3, -9.5);
+  const [sx, sz] = tPt(pz - 3, -16);
   const paintWood = (P) => { const { box } = P; feltBase(P, C.wood, 0.08); P.marks('stripe', { color: P2.shade(C.wood, -0.25), alpha: 0.35, size: 0.06 }); P.layer((g) => { g.fillStyle = '#ffd890'; D.rect(g, box.x0 + box.w * 0.15, box.y0 + box.h * 0.32, box.w * 0.2, box.h * 0.3, box.w * 0.02); D.rect(g, box.x0 + box.w * 0.65, box.y0 + box.h * 0.32, box.w * 0.2, box.h * 0.3, box.w * 0.02); g.fillStyle = '#4a3020'; D.rect(g, box.x0 + box.w * 0.42, box.y0, box.w * 0.16, box.h * 0.6, box.w * 0.02); }, '#ffd890', { lip: 0.8 }); P.innerShade('#2a1a10', { alpha: 0.28, blurPx: 8 }); };
   const paintRoof = (P) => { feltBase(P, C.roof, 0.1); P.marks('stripe', { color: P2.shade(C.roof, -0.25), alpha: 0.4, size: 0.1 }); P.innerShade('#1e0e08', { alpha: 0.3, blurPx: 7 }); };
   popup(null, null, { node: boxFold({ w: 6.4, d: 3.6, wallH: 2.6, roofH: 1.6, overhang: 0.4, paper: H.paper, seed: 6650, paints: { front: paintWood, gable: paintWood, roof: paintRoof }, print: { pxPerUnit: 40 } }), height: 4.2, x: sx, z: sz, yaw, solid: 3.2 });
@@ -97,14 +97,20 @@ for (let k = 0; k < 14; k++) { rnd = P2.rng(900 + k); const z = -74 + k * 7.6 + 
   const [bx, bz] = tPt(SIGN_Z, -4.8); K.stationSign('阿里山', 'Alishan', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4);
 }
 // the sacred tree, on the land side past the station, seen in the side-truck shot
-{ const [x, z] = tPt(-10, -8.5), [pts, paint] = sacredTree(); popup(pts, paint, { x, z, yaw: tDir(-10), cross: true, solid: 2 }); K.clearOfTrain('sacred tree', x, z, tDir(-10), 4, 4); }
+{ const [x, z] = tPt(-30, -8), [pts, paint] = sacredTree(); popup(pts, paint, { x, z, yaw: tDir(-30), cross: true, solid: 2 }); K.clearOfTrain('sacred tree', x, z, tDir(-30), 4, 4); }
 // the cypress forest on the land side, thinning near the line; a few on the ridge lip
+const SPEED = 2.8, OFF = 0.3, DIST = 40, PITCH = 38;
+const inShotB = (x, z) => {   // the side-truck camera's sightline to the train (shot B, 4-8 s): nothing tall in it
+  for (let t = 4; t <= 8; t += 0.5) { const zt = ENGINE_Z + SPEED * t + 0.3, a = tDir(zt) - Math.PI / 2 + OFF, h = DIST * Math.cos(PITCH * Math.PI / 180);
+    const x0 = tX(zt), z0 = zt, dx = Math.sin(a) * h, dz = Math.cos(a) * h, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (h * h)));
+    if (Math.hypot(x - x0 - dx * u, z - z0 - dz * u) < 5.5) return true; }
+  return false; };
 const placed = [];
 const cellSeed = (gx, gz, salt) => (Math.imul(Math.round(gx * 10), 73856093) ^ Math.imul(Math.round(gz * 10), 19349663) ^ Math.imul(salt, 83492791)) >>> 0;
 for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 40; gx += 3.6) {
   rnd = P2.rng(cellSeed(gx, gz, 23));
   const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, d = K.tDist(x, z);
-  if (x > tX(z) - 2 || d < 6.2 || d > 26 || inSight(x, z) || Math.hypot(...((p) => [x - p[0], z - p[1]])(tPt(-10, -8.5))) < 5) continue;
+  if (x > tX(z) - 2 || d < 6.2 || d > 26 || inSight(x, z) || inShotB(x, z) || Math.hypot(...((p) => [x - p[0], z - p[1]])(tPt(-30, -8))) < 5) continue;
   if (placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.4)) continue;
   placed.push([x, z]); stamp('conifer', x, z, { cross: true, sway: 0.4, scale: 0.9 + rnd() * 0.4 });
 }
@@ -112,7 +118,7 @@ for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 40; gx += 3.6) 
 // ---- life: a few birds against the sun, motes in the low light ------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 61, wind: [0.4, 0.1], box: { w: 34, d: 30, h: 9 } });
 life.flock({ size: 5, every: 6, height: 10, colors: ['#3a3040', '#4a3a44'] });
-life.motes({ count: 40, colors: ['#fff0c8'], glow: 1 });
+life.motes({ count: 30, colors: ['#fff0c8'], near: 3 });
 
 // ---- the film: 11 s, three shots, ending on the board and the sunrise ---------------------------------------------------
 const trainS = K.motion({ speed: 2.8, accel: 50, start: 0 });
@@ -121,8 +127,8 @@ const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))
 const CUTS = [4, 8];
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; return { tgt: [tX(z) + 6, 2.0, z], azim: tDir(z) - 1.3 + 0.12 * u, pitchDeg: 34 - 4 * u, dist: 74 - 10 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], CUTS[1], t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.3 - 0.1 * u, pitchDeg: 30, dist: 40, deep: false }; }
-  const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx, 2.8, sz], azim: signYaw, pitchDeg: 30 - 4 * u, dist: 34 + 8 * u, deep: false };
+  if (t < CUTS[1]) { const u = ease(CUTS[0], CUTS[1], t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.3 - 0.1 * u, pitchDeg: 38, dist: 40, deep: false }; }
+  const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx + 2.5, 3.4, sz - 2.5], azim: signYaw, pitchDeg: 24 - 4 * u, dist: 36 + 6 * u, deep: false };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
 const check = checkContinuity(cam, { duration: LEN, fps: 30, cuts: CUTS });
