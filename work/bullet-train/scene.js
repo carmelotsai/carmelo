@@ -129,11 +129,12 @@ const paintDeckTop = (P) => {                                          // the tr
   P.innerShade('#4a3a22', { alpha: 0.22, blurPx: 8 });
 };
 const DECK = new Set();                                                // the slabs the train rides ON: never an obstacle
+const PIERS = [];                                                      // the posts under the deck
 function viaduct() {
   for (let z = Z0; z <= Z1 + 0.01; z += SEG) {                          // a pier at every joint
     const [x] = vPt(z), yaw = vDir(z);
-    popup(null, null, { node: prismFold(plan(2.0, 0.9), { h: PIER_H, roof: 'flat', paper: H.paper, seed: 300 + Math.round(z), center: true,
-      paints: { wall: paintConcreteSide, roof: paintConcreteSide }, print: H.cardOpts(x, z) }), height: PIER_H, x, z, yaw, solid: 1.0 });
+    PIERS.push(popup(null, null, { node: prismFold(plan(2.0, 0.9), { h: PIER_H, roof: 'flat', paper: H.paper, seed: 300 + Math.round(z), center: true,
+      paints: { wall: paintConcreteSide, roof: paintConcreteSide }, print: H.cardOpts(x, z) }), height: PIER_H, x, z, yaw, solid: 1.0 }));
   }
   for (let z = Z0 + SEG / 2; z < Z1; z += SEG) {                        // a deck slab between each pair, on the piers
     const [x] = vPt(z), yaw = vDir(z);
@@ -383,7 +384,11 @@ H.setCameraController((t, dt, ctx) => {
   ctx.setFocus(c.tgt[0], c.tgt[1], c.tgt[2]);
   ctx.fitShadow(ctx.lights, ctx.target);
 });
-H.cue(0.0, () => TRAIN.forEach((p) => p.h.reset(1)));               // the train stands ready; only the world unfolds
+H.cue(0.0, () => {                                                    // the train and its viaduct stand ready; the countryside unfolds
+  TRAIN.forEach((p) => p.h.reset(1));
+  PIERS.forEach((h) => h.reset(1));
+  DECK.forEach((h) => h.reset(1));
+});
 H.cue(0.3, () => H.setOpen(true));
 H.onRestart(() => placeTrain(HEAD0));
 placeTrain(HEAD0);
