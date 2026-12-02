@@ -160,9 +160,20 @@ const paintCab = (P) => {                                             // the cab
   P.layer((g) => { g.fillStyle = C.engineHi; D.rect(g, box.x0 + box.w * 0.2, box.y0 + box.h * 0.5, box.w * 0.6, box.h * 0.32, box.w * 0.04); }, C.engineHi, { lip: 1 });   // the window frame
   P.layer((g) => { g.fillStyle = '#5d6b78'; D.rect(g, box.x0 + box.w * 0.25, box.y0 + box.h * 0.54, box.w * 0.5, box.h * 0.24, box.w * 0.03); }, '#5d6b78', { lip: 0.6 });  // glass, a sky reflection
   P.draw((g) => { g.fillStyle = P2.rgba('#dfe6ee', 0.55); D.rect(g, box.x0 + box.w * 0.29, box.y0 + box.h * 0.68, box.w * 0.16, box.h * 0.04, box.w * 0.01); });
-  rivets(P, { ...box, y0: box.y0 + box.h * 0.1, y1: box.y0 + box.h * 0.2 });
+  rivets(P, { ...box, y0: box.y0 + box.h * 0.06, y1: box.y0 + box.h * 0.12 });
   rivets(P, { ...box, y0: box.y1 - box.h * 0.1 });
-  P.marks('panel', { color: C.engineDeep, alpha: 0.3, size: 0.45, light: 'rgba(200,206,214,0.3)', region: { ...box, y1: box.y0 + box.h * 0.45 } });
+  P.layer((g) => { g.fillStyle = C.engineHi; D.rect(g, box.x0 + box.w * 0.08, box.y0 + box.h * 0.16, box.w * 0.84, box.h * 0.27, box.w * 0.03); }, C.engineHi, { lip: 1 });   // the name plate, a step proud of the side
+  P.draw((g) => {                                                     // TAIWAN, cut into the plate
+    const cx = (box.x0 + box.x1) / 2, cy = box.y0 + box.h * 0.295, fs = box.h * 0.17;
+    g.save(); g.translate(cx, cy); g.scale(1, -1);                     // print space is y-up: flip so the letters read upright
+    g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fit = Math.min(1, (box.w * 0.74) / g.measureText('TAIWAN').width);   // never wider than the plate
+    g.scale(fit, 1);
+    g.fillStyle = P2.rgba('#c9ced6', 0.75); g.fillText('TAIWAN', fs * 0.05, fs * 0.05);   // the lit lower-right edge of each groove
+    g.fillStyle = '#16171a'; g.fillText('TAIWAN', 0, 0);                                    // the groove itself
+    g.restore();
+  });
+  P.marks('rivet', { color: C.engineHi, alpha: 0.85, size: 0.05, density: 0.3, region: { x0: box.x0 + box.w * 0.09, x1: box.x1 - box.w * 0.09, y0: box.y0 + box.h * 0.17, y1: box.y0 + box.h * 0.2 }, light: 'rgba(230,234,240,0.55)' });
   P.innerShade(C.engineDeep, { alpha: 0.32, blurPx: 7 });
 };
 const paintCoal = (P) => { const { box } = P; feltBase(P, '#26272a', 0.1); P.layer((g) => { g.fillStyle = '#3c3e43'; const q = P2.rng(5); for (let k = 0; k < 26; k++) { g.beginPath(); g.ellipse(box.x0 + box.w * q(), box.y0 + box.h * q(), box.w * 0.07, box.w * 0.05, q() * 3, 0, 7); g.fill(); } }, '#3c3e43', { lip: 1 }); P.innerShade('#0e0f10', { alpha: 0.3, blurPx: 6 }); };
@@ -292,7 +303,7 @@ let ENGINE = null;
 function train() {
   const eng = engine('21');
   ENGINE = placeOnLine(eng, ENGINE_Z, { height: 5 });
-  placeOnLine(coach(), ENGINE_Z - 10.0, { height: 4 });                // coupled behind, along the curve
+  for (let k = 0; k < 4; k++) placeOnLine(coach(5100 + k * 97), ENGINE_Z - 10.0 * (k + 1), { height: 4 });   // four coaches, each along the curve
   return eng;
 }
 
@@ -403,7 +414,8 @@ const ENG = train();
   for (let gz = -62; gz <= 44; gz += 4.2) for (let gx = -62; gx <= 62; gx += 4.2) {
     rnd = P2.rng(cellSeed(gx, gz, 37));
     const x = gx + (rnd() - 0.5) * 3.4, z = gz + (rnd() - 0.5) * 3.4, d = tDist(x, z);
-    if (d > 36 || !free(x, z, 2.2) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 4.4)) continue;
+    // a crown reaches ~3.5-4 from its trunk at coach-roof height: the trunk keeps ~6 off the line, so no crown cuts a coach
+    if (d > 36 || !free(x, z, 3.8) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 4.4)) continue;
     placed.push([x, z]);
     const far = Math.hypot(x - tX(ENGINE_Z), z - ENGINE_Z) > 16;
     if (rnd() < (far ? 0.6 : 0.35)) stamp('conifer', x, z, { cross: true, sway: 0.4, scale: 0.85 + rnd() * 0.35 });
@@ -422,7 +434,7 @@ const ENG = train();
 // ---- 12. life: steam from the stack, birds, falling leaves --------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 23, wind: [0.85, -0.3], box: { w: 26, d: 24, h: 8 } });
 life.puffs({ at: [{ object: ENG.userData.stackTop }], perEmitter: 16, life: 3.0, rise: 0.48, size: [0.2, 0.62], drift: 0.16, wobble: 0.07, cut: 'disc', colors: ['#ffffff', '#fbf8f2', '#f4f0e8', '#ffffff'] });
-life.flock({ size: 5, every: 7, height: 11 });
+life.flock({ size: 5, every: 7, height: 11, colors: ['#3e4148', '#565a62'] });
 life.fallers({ count: 18, colors: ['#a8853f', '#8aa865', '#c99a4a'], cut: 'leaf', size: [0.16, 0.24] });
 life.reset(H.target);
 H.onStep((t, dt) => life.update(dt, H.target));
@@ -443,12 +455,17 @@ if (CAM) {
     // the whole train: engine and coach together, from the drive side (the midpoint of the pair, on the line)
     train: { tgt: [tX(ENGINE_Z - 5), 2.0, ENGINE_Z - 5], azim: tDir(ENGINE_Z - 5) - Math.PI / 2 + 0.28, pitchDeg: 40, dist: 44 },
     train34: { tgt: [tX(ENGINE_Z - 4), 2.0, ENGINE_Z - 4], azim: tDir(ENGINE_Z - 4) - 0.95, pitchDeg: 42, dist: 50 },
+    trainLong: { tgt: [tX(ENGINE_Z - 10.5), 2.0, ENGINE_Z - 10.5], azim: tDir(ENGINE_Z - 10.5) - 0.42, pitchDeg: 46, dist: 74,
+      focus: [tX(ENGINE_Z - 8), 2.2, ENGINE_Z - 8], lens: { focusBand: 0.52, ramp: 0.42, maxBlur: 9 } },
+    cab: (() => { const [cx, cz] = tPt(ENGINE_Z - 1.6, -1.4); return { tgt: [cx, 2.4, cz], azim: tDir(ENGINE_Z) - Math.PI / 2 + 0.25, pitchDeg: 40, dist: 15 }; })(),
   };
   const v = views[CAM] || views.engine;
+  let lensSet = false;
   H.setCameraController((t, dt, ctx) => {
     const pos = polarCameraPos({ target: v.tgt, azim: v.azim, pitchDeg: v.pitchDeg, dist: v.dist, time: t, drift: 0 });
     ctx.target.set(...v.tgt); ctx.camera.position.set(...pos); ctx.camera.lookAt(ctx.target);
-    ctx.setFocus(...v.tgt); ctx.fitShadow(ctx.lights, ctx.target);
+    ctx.setFocus(...(v.focus || v.tgt)); ctx.fitShadow(ctx.lights, ctx.target);
+    if (v.lens && !lensSet) { Object.assign(ctx.post.o, v.lens); ctx.post.apply?.(); lensSet = true; }   // this shot's own depth of field
   });
 }
 

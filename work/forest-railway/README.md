@@ -26,9 +26,25 @@
 - 碰撞檢查 `clearOfTrain()` 的世界→局部轉換符號寫反，量的是鏡像過的盒子。已修正
   （`work/doup-train-story/scene.js` 裡同一個公式也一起修正）。
 
+## 編組
+
+一個車頭＋四節檜木車廂，每節沿著彎道各自定位。整列拉長到約 50 單位後會開進樹林段，
+樹冠半徑約 3.5–4，所以樹幹改為離軌道至少 6 單位，樹冠才不會插進車頂。
+
+駕駛室兩側的銘板刻有「TAIWAN」：凹槽是深色，下方偏右一點疊一層淺色字，
+當作受光的槽緣（光從左上來，照到的是凹槽右下的內壁），看起來像刻進鐵板而不是印上去。
+
 ## 鏡頭
 
-靜幀用 `?cam=` 指定機位：`engine`（車頭右前方，看得到傳動側）、`side`（正側面）、`station`（全景）。
+靜幀用 `?cam=` 指定機位：`engine`（車頭右前方，看得到傳動側）、`side`（正側面）、`station`（全景）、
+`train`／`train34`（車頭加第一節）、`trainLong`（整列，這個鏡頭自帶較深的景深帶）、`cab`（駕駛室刻字特寫）。
+
+python 的 capture 路徑在 `trainLong` 上連續卡死八次，但同一頁用 node 開 9 秒就好，
+所以另寫了一支 node 版靜幀擷取器（步驟與 capture.py 的 `time=` 相同：restart → step → 截圖），約 25 秒一張：
+
+```bash
+node <scratchpad>/still.mjs work/forest-railway work/forest-railway/frames/train-long.png 1920x1080 3.2 cam=trainLong
+```
 
 ```bash
 PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers python3 <patched-capture.py> work/forest-railway "engine:time=3.2" --page "index.html?cam=engine" --size feed
