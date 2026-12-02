@@ -49,3 +49,21 @@ node <scratchpad>/still.mjs work/forest-railway work/forest-railway/frames/train
 ```bash
 PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers python3 <patched-capture.py> work/forest-railway "engine:time=3.2" --page "index.html?cam=engine" --size feed
 ```
+
+## 影片
+
+1080x1920、12 秒、30 fps、三個鏡頭：
+
+| 時間 | 鏡頭 |
+|---|---|
+| 0–4 s | 車頭右前方：站房與樹在 0.3 s 折起來，火車 2 s 起步 |
+| 4–8 s | 跟拍駕駛室側面：火車加速，TAIWAN 銘板、直立汽缸、後面的車廂 |
+| 8–12 s | 高空廣角：整列沿彎道朝鏡頭開出，這一鏡自帶較深的景深帶 |
+
+- 整列車用 `placeTrain(s)` 沿線移動：每節依自己在彎道上的位置重算座標與方向。
+  2 秒起步，等加速到 3.4 單位／秒。
+- **拖尾蒸汽**：kit 附的蒸汽每一幀都從煙囪「現在」的位置重算，火車一動整團煙會黏著平移。
+  改寫成每團煙記住它冒出來那一刻煙囪的位置（由時間反推火車當時在哪），之後在原地往上飄、變大、散掉。
+  完全是時間的函數，每次算圖結果一樣。動起來之後加上 15 rad/s 的「噗噗」節奏。
+- 火車與水塔在第 0 秒就立好；只有站房、月台、樹木折起來。
+- 路燈原本在跟拍路線上，會掃過駕駛室擋住 TAIWAN，移到車頭出發點後方。

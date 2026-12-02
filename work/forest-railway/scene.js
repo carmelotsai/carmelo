@@ -60,7 +60,7 @@ const H = createHarness({
   light: { leak: '#7a6a3a' },
   lens: { ao: 1.7, aoRadius: 1.8, aoTint: '#3e3418', exposure: 0.8, contrast: 1.16, shadowLift: 0.01 },
   focus: [tX(ENGINE_Z), 2.4, ENGINE_Z], subject: [tX(ENGINE_Z), ENGINE_Z],
-  roam: true,
+  roam: true, autoOpen: false, crossTurn: 40,           // the world folds up on a cue (motion.md section 11)
 });
 const { flags } = H;
 const popup = (pts, paint, o = {}) => H.popup(pts, paint, o);
@@ -295,11 +295,14 @@ function coach(seed = 5100) {
 
 // ---- 8. the train on the line -------------------------------------------------------------------------------------
 const TRAIN = [];
+const STANDING = [];                                                   // built before the film: the water tower
 function placeOnLine(node, zc, { height = 4 } = {}) {
   const [x] = tPt(zc), h = popup(null, null, { node, height, x, z: zc, yaw: tDir(zc), level: true });
-  TRAIN.push({ h, z: zc }); return h;
+  TRAIN.push({ h, z: zc, y: h.group.position.y }); return h;
 }
 let ENGINE = null;
+// run the whole train s units along the line: every vehicle at its own place on the curve, turned along it
+const placeTrain = (sAlong) => { for (const p of TRAIN) { const z = p.z + sAlong; p.h.group.position.set(tX(z), p.y, z); p.h.group.rotation.y = tDir(z); } };
 function train() {
   const eng = engine('21');
   ENGINE = placeOnLine(eng, ENGINE_Z, { height: 5 });
@@ -392,16 +395,16 @@ const ENG = train();
     clearOfTrain(`platform ${k}`, qx, qz, qy, 2.8, 4.1); mark(qx, qz, 2.6);
   }
   const [sx, sz] = tPt(pz - 1, 9.6); station(sx, sz, yaw); mark(sx, sz, 5.4); clearOfTrain('station', sx, sz, yaw, 8.4, 5.1);
-  const [lx, lz] = tPt(pz + 5.5, -3.0); popup(...PIECES.lamp(), { x: lx, z: lz, yaw: yaw + 0.2 });
+  const [lx, lz] = tPt(pz - 5.0, -3.0); popup(...PIECES.lamp(), { x: lx, z: lz, yaw: yaw + 0.2 });
   const [gx, gz] = tPt(pz - 4.5, 3.1); popup(...PIECES.sign(), { x: gx, z: gz, yaw: yaw + 0.3 });
   const [bx, bz] = tPt(pz + 0.5, 4.6); popup(...PIECES.bench(), { x: bx, z: bz, yaw: yaw + 0.15 });
   for (const [dz, side] of [[-2.4, 4.4], [-1.6, 4.9]]) { const [cx, cz] = tPt(pz + dz, side); popup(...PIECES.crate(), { x: cx, z: cz, yaw: yaw + (rnd() - 0.5) * 0.4 }); }
   for (const [dz, side] of [[6.5, 3.2], [-7.5, 3.4], [-9.5, 6.2], [5.0, -4.2], [8.5, -3.6]]) { const [fx, fz] = tPt(pz + dz, side); stamp('flowers', fx, fz, { scale: 0.8, sway: 0.4 }); }
   // the water tower on the right of the line, by the siding
   const [wx, wz] = tPt(ENGINE_Z + 14, 7.4);
-  for (const [dx, dz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) popup(null, null, { node: prismFold(plan(0.32, 0.32), { h: 3.4, roof: 'flat', paper: H.paper, seed: 6200 + dx * 10 + dz, center: true, paints: { wall: paintIron('#6b5038'), roof: paintIron('#6b5038') }, print: { pxPerUnit: 40 } }), height: 3.4, x: wx + dx, z: wz + dz, yaw: 0 });
+  for (const [dx, dz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) STANDING.push(popup(null, null, { node: prismFold(plan(0.32, 0.32), { h: 3.4, roof: 'flat', paper: H.paper, seed: 6200 + dx * 10 + dz, center: true, paints: { wall: paintIron('#6b5038'), roof: paintIron('#6b5038') }, print: { pxPerUnit: 40 } }), height: 3.4, x: wx + dx, z: wz + dz, yaw: 0 }));
   const tank = popup(null, null, { node: prismFold(P2.shape.ngon(12, 1.9), { h: 2.4, roof: 'pyramid', roofH: 0.9, paper: H.paper, seed: 6210, center: true, paints: { wall: (P) => { const { box } = P; feltBase(P, '#8a6a48', 0.1); P.marks('stripe', { color: '#6b5038', alpha: 0.4, size: 0.1, angle: Math.PI / 2 }); P.layer((g) => { g.fillStyle = '#3a3a38'; for (const t of [0.15, 0.55, 0.9]) g.fillRect(box.x0 - 1, box.y0 + box.h * t, box.w + 2, box.h * 0.05); }, '#3a3a38', { lip: 1 }); P.innerShade('#2a1a0e', { alpha: 0.3, blurPx: 7 }); }, roof: paintShingles }, print: { pxPerUnit: 40 } }), height: 3.3, x: wx, z: wz, yaw: 0 });
-  tank.group.position.y += 3.4;
+  tank.group.position.y += 3.4; STANDING.push(tank);
   mark(wx, wz, 3.4); clearOfTrain('water tower', wx, wz, 0, 3.8, 3.8);
 }
 { const [cx, cz] = tPt(ENGINE_Z + 7, -9); mark(cx, cz, 8); const [dx, dz] = tPt(ENGINE_Z + 1, -6); mark(dx, dz, 4.5);
@@ -433,7 +436,6 @@ const ENG = train();
 
 // ---- 12. life: steam from the stack, birds, falling leaves --------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 23, wind: [0.85, -0.3], box: { w: 26, d: 24, h: 8 } });
-life.puffs({ at: [{ object: ENG.userData.stackTop }], perEmitter: 16, life: 3.0, rise: 0.48, size: [0.2, 0.62], drift: 0.16, wobble: 0.07, cut: 'disc', colors: ['#ffffff', '#fbf8f2', '#f4f0e8', '#ffffff'] });
 life.flock({ size: 5, every: 7, height: 11, colors: ['#3e4148', '#565a62'] });
 life.fallers({ count: 18, colors: ['#a8853f', '#8aa865', '#c99a4a'], cut: 'leaf', size: [0.16, 0.24] });
 life.reset(H.target);
@@ -445,6 +447,34 @@ H.spots.engine = [tX(ENGINE_Z) + 1.5, ENGINE_Z + 2, 0, 0];
 H.spots.station = [tX(ENGINE_Z) - 4, ENGINE_Z - 3, 0, 0];
 
 const CAM = new URLSearchParams(location.search).get('cam');
+const MOVING = !CAM;                                                   // review stills keep the train at the platform
+const SPEED = 3.4, ACCEL = 0.8, START = 2.0;                           // the train eases off at 2 s and settles at 3.4 u/s
+const trainS = (t) => { if (!MOVING) return 0; const u = Math.max(0, t - START), ta = SPEED / ACCEL; return u < ta ? 0.5 * ACCEL * u * u : 0.5 * ACCEL * ta * ta + SPEED * (u - ta); };
+const STEAM = (() => {
+  const N = 56, LIFE = 3.0, EVERY = 0.06, RISE = 1.75, WIND = [0.22, -0.08];
+  const geo = new H.THREE.CircleGeometry(1, 22);
+  const mats = ['#ffffff', '#f7f3ea', '#eeeadf'].map((c) => new H.THREE.MeshLambertMaterial({ color: c, side: H.THREE.DoubleSide }));
+  const meshes = Array.from({ length: N }, (_, i) => { const m = new H.THREE.Mesh(geo, mats[i % 3]); m.visible = false; m.frustumCulled = false; H.scene.add(m); return m; });
+  const L = ENG.userData.stackTop.position;
+  const hash = (j) => { const x = Math.sin(j * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const stackAt = (tau) => { const z = ENGINE_Z + trainS(tau), yaw = tDir(z), c = Math.cos(yaw), sn = Math.sin(yaw); return [tX(z) + L.x * c + L.z * sn, L.y, z - L.x * sn + L.z * c]; };
+  return { update(t, camera) {
+    let k = 0;
+    const j1 = Math.floor(t / EVERY), j0 = Math.max(0, Math.ceil((t - LIFE) / EVERY));
+    for (let j = j1; j >= j0 && k < N; j--) {
+      const tau = j * EVERY, age = t - tau, u = age / LIFE, r = hash(j), [x, y, z] = stackAt(tau);
+      const chuff = MOVING && tau > START ? 1 + 0.35 * Math.max(0, Math.sin(tau * 15)) : 1;   // the exhaust beats once the engine works
+      const grow = Math.min(1, u / 0.1) * (u > 0.78 ? (1 - u) / 0.22 : 1);                    // born small at the mouth, thins away at the top
+      const m = meshes[k++]; m.visible = true;
+      m.position.set(x + WIND[0] * age + Math.sin(age * 2 + j) * 0.12, y + RISE * age * (1 - 0.22 * u), z + WIND[1] * age + Math.cos(age * 1.6 + j) * 0.12);
+      m.scale.setScalar((0.26 + 0.7 * u) * (0.8 + 0.4 * r) * chuff * Math.max(0.05, grow));
+      m.quaternion.copy(camera.quaternion);
+    }
+    for (; k < N; k++) meshes[k].visible = false;
+  } };
+})();
+H.cue(0.0, () => { TRAIN.forEach((p) => p.h.reset(1)); STANDING.forEach((h) => h.reset(1)); });
+H.cue(0.3, () => H.setOpen(true));
 if (CAM) {
   const { polarCameraPos } = await import('papercraft/lib/paper-motion.js');
   const ey = tDir(ENGINE_Z), et = [tX(ENGINE_Z) + 0.3, 2.3, ENGINE_Z + 1.5];
@@ -466,7 +496,37 @@ if (CAM) {
     ctx.target.set(...v.tgt); ctx.camera.position.set(...pos); ctx.camera.lookAt(ctx.target);
     ctx.setFocus(...(v.focus || v.tgt)); ctx.fitShadow(ctx.lights, ctx.target);
     if (v.lens && !lensSet) { Object.assign(ctx.post.o, v.lens); ctx.post.apply?.(); lensSet = true; }   // this shot's own depth of field
+    STEAM.update(t, ctx.camera);
   });
+}
+
+if (!CAM) {
+  const { polarCameraPos, checkContinuity } = await import('papercraft/lib/paper-motion.js');
+  // A (0-4 s)  the engine 3/4 from the front right, steam up; the station folds up round it; it eases off at 2 s.
+  // B (4-8 s)  a truck beside the cab as the train gathers speed: TAIWAN on the plate, the coaches behind.
+  // C (8-12 s) high and wide: the whole train runs out along the curve towards the lens; a deeper sharp band.
+  const FILM = { len: 12, fps: 30, cuts: [4, 8] };
+  const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const zc = ENGINE_Z + trainS(8) - 12;
+  const shot = (t) => {
+    if (t < FILM.cuts[0]) { const u = ease(0, FILM.cuts[0], t), z = ENGINE_Z + trainS(t) + 1.5; return { tgt: [tX(z), 2.4, z], azim: tDir(z) - 0.8 + 0.08 * u, pitchDeg: 42, dist: 42 - 5 * u, deep: false }; }
+    if (t < FILM.cuts[1]) { const u = ease(FILM.cuts[0], FILM.cuts[1], t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.32 - 0.1 * u, pitchDeg: 40, dist: 42, deep: false }; }
+    const u = ease(FILM.cuts[1], FILM.len, t); return { tgt: [tX(zc), 2.0, zc], azim: tDir(zc) - 0.45, pitchDeg: 44 + 6 * u, dist: 64 + 20 * u, deep: true };
+  };
+  const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
+  const check = checkContinuity(cam, { duration: FILM.len, fps: FILM.fps, cuts: FILM.cuts });
+  if (!check.ok) console.warn('papercraft: the camera path jumps', check.issues);
+  let L0 = null, deepNow = null;
+  H.setCameraController((t, dt, ctx) => {
+    placeTrain(trainS(t));
+    const c = cam(t);
+    ctx.target.set(...c.tgt); ctx.camera.position.set(...c.pos); ctx.camera.lookAt(ctx.target);
+    ctx.setFocus(...c.tgt); ctx.fitShadow(ctx.lights, ctx.target);
+    if (!L0) L0 = { focusBand: ctx.post.o.focusBand, ramp: ctx.post.o.ramp, maxBlur: ctx.post.o.maxBlur };
+    if (deepNow !== c.deep) { Object.assign(ctx.post.o, c.deep ? { focusBand: 0.5, ramp: 0.42, maxBlur: 10 } : L0); ctx.post.apply?.(); deepNow = c.deep; }   // the wide shot's deeper band
+    STEAM.update(t, ctx.camera);
+  });
+  H.onRestart(() => placeTrain(0));
 }
 
 H.start();
