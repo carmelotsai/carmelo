@@ -330,7 +330,8 @@ const railDist = (x, z) => { let d = 1e9; for (let s = -6; s <= 6; s += 0.25) d 
 const TRAIN_HALF = 1.35;                                              // the widest car across the track, plus its card
 // warn at build time if a piece laid beside the track is inside the train's envelope anywhere along its length
 function clearOfTrain(name, x, z, yaw, w, d, extra = 0.4) {
-  const ca = Math.cos(-yaw), sa = Math.sin(-yaw);
+  // three's rotation.y maps local x to (cos, -sin): world -> local is the transpose of that
+  const ca = Math.cos(yaw), sa = Math.sin(yaw);
   let worst = Infinity;
   for (let s2 = -40; s2 <= 40; s2 += 0.25) {                          // walk the rail past the piece
     const rz = z + s2, rx = railX(rz);
