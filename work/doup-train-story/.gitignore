@@ -1,0 +1,6 @@
+# vendored at setup time, not source
+three.module.js
+three.core.js
+lib/
+harness.js
+frames/
