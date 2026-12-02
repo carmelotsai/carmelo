@@ -394,6 +394,7 @@ const ENG = train();
   mark(wx, wz, 3.4); clearOfTrain('water tower', wx, wz, 0, 3.8, 3.8);
 }
 { const [cx, cz] = tPt(ENGINE_Z + 7, -9); mark(cx, cz, 8); const [dx, dz] = tPt(ENGINE_Z + 1, -6); mark(dx, dz, 4.5);
+  { const [kx, kz] = tPt(ENGINE_Z - 10, -8); mark(kx, kz, 7); const [mx, mz] = tPt(ENGINE_Z - 5, -7); mark(mx, mz, 5); }
   for (const [dz2, side, kind] of [[3.0, -6.6, 'fern'], [9.5, -5.2, 'rock'], [12.0, -7.4, 'fern'], [-1.5, -7.8, 'rock'], [6.0, -12.5, 'fern']]) { const [x, z] = tPt(ENGINE_Z + dz2, side); stamp(kind, x, z, { yaw: (rnd() - 0.5) * 0.5, scale: 0.9, sway: kind === 'fern' ? 0.5 : 0 }); } }
 // the forest: big trees close round everything, conifers dominating further back, ferns and rocks underneath
 {
@@ -439,6 +440,9 @@ if (CAM) {
     engine: { tgt: et, azim: ey - 0.8, pitchDeg: 42, dist: 30 },                     // front right: the drive side (-x, the engine's right)
     side: { tgt: [tX(ENGINE_Z), 2.0, ENGINE_Z], azim: ey - Math.PI / 2 + 0.15, pitchDeg: 40, dist: 28 },
     station: { tgt: [tX(ENGINE_Z) + 2, 2.0, ENGINE_Z - 4], azim: ey - 0.55, pitchDeg: 46, dist: 52 },
+    // the whole train: engine and coach together, from the drive side (the midpoint of the pair, on the line)
+    train: { tgt: [tX(ENGINE_Z - 5), 2.0, ENGINE_Z - 5], azim: tDir(ENGINE_Z - 5) - Math.PI / 2 + 0.28, pitchDeg: 40, dist: 44 },
+    train34: { tgt: [tX(ENGINE_Z - 4), 2.0, ENGINE_Z - 4], azim: tDir(ENGINE_Z - 4) - 0.95, pitchDeg: 42, dist: 50 },
   };
   const v = views[CAM] || views.engine;
   H.setCameraController((t, dt, ctx) => {
