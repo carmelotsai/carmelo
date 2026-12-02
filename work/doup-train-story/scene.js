@@ -50,6 +50,8 @@ const C = {
 const railX = (z) => -4 + z * 0.62 + Math.sin(z * 0.14) * 3.4 + Math.sin(z * 0.088 + 1.6) * 3.0;
 const railDir = (z) => Math.atan2(railX(z + 0.5) - railX(z - 0.5), 1);   // the yaw a piece on the rail takes
 const STOPS = { platform: -34, yard: -12, works: 6, arrival: 20 };
+// a point beside the rail: side units along the track's normal, so a row of pieces follows the curve
+const railPt = (z, side = 0) => { const yaw = railDir(z); return [railX(z) + side * Math.cos(yaw), z - side * Math.sin(yaw)]; };
 
 const H = createHarness({
   ground: C.floor, stock: '#f6eee0',
@@ -325,7 +327,21 @@ function car(z, { w = 4.6, d = 2.3, h = 1.5, col = C.kraft, loco = false, seed =
 // ---- 5. the world ---------------------------------------------------------------------------------------------------
 const keepOut = [], mark = (x, z, r) => keepOut.push([x, z, r]);
 const railDist = (x, z) => { let d = 1e9; for (let s = -6; s <= 6; s += 0.25) d = Math.min(d, Math.hypot(x - railX(z + s), s)); return d; };
-const free = (x, z, m = 0) => railDist(x, z) > 3.0 + m && keepOut.every(([hx, hz, r]) => Math.hypot(x - hx, z - hz) > r + m);
+const TRAIN_HALF = 1.35;                                              // the widest car across the track, plus its card
+// warn at build time if a piece laid beside the track is inside the train's envelope anywhere along its length
+function clearOfTrain(name, x, z, yaw, w, d, extra = 0.4) {
+  const ca = Math.cos(-yaw), sa = Math.sin(-yaw);
+  let worst = Infinity;
+  for (let s2 = -40; s2 <= 40; s2 += 0.25) {                          // walk the rail past the piece
+    const rz = z + s2, rx = railX(rz);
+    const ux = (rx - x) * ca - (rz - z) * sa, uz = (rx - x) * sa + (rz - z) * ca;   // into the piece's own frame
+    const dx = Math.max(Math.abs(ux) - w / 2, 0), dz = Math.max(Math.abs(uz) - d / 2, 0);
+    worst = Math.min(worst, Math.hypot(dx, dz));
+  }
+  if (worst < TRAIN_HALF + extra) console.warn(`papercraft: the train sweeps through "${name}": ${worst.toFixed(2)} units of clearance, needs ${(TRAIN_HALF + extra).toFixed(2)}`);
+  return worst;
+}
+const free = (x, z, m = 0) => railDist(x, z) > 3.4 + m && keepOut.every(([hx, hz, r]) => Math.hypot(x - hx, z - hz) > r + m);
 
 const POOL = {};
 const pool = (name, n, make, { res = 0.8 } = {}) => { POOL[name] = Array.from({ length: n }, (_, i) => { const [pts, paint] = make(i); return { pts, mat: H.printed(pts, paint, { res }) }; }); };
@@ -341,7 +357,8 @@ function buildPools() {
 }
 
 // a layered backdrop hill: nested cards stepped in value, never a raised block of terrain
-function hills(x, z, { w = 14, h = 6, n = 3, col = C.hill, yaw = 0 } = {}) {
+function hills(x, z, { w = 14, h = 6, n = 3, col = C.hill, yaw = 0, name = 'hill' } = {}) {
+  clearOfTrain(name, x, z, yaw, w, 2.0);
   const peak = (ww, hh, lean) => { const p = [[ww / 2, 0]]; for (let i = 1; i < 26; i++) { const t = i / 26, px = ww / 2 - t * ww, k = Math.min(1, Math.abs(px / (ww / 2) - lean)); p.push([px, hh * (1 - Math.pow(k, 1.8)) * (0.95 + 0.05 * Math.sin(t * 9))]); } p.push([-ww / 2, 0]); return p; };
   const layers = Array.from({ length: n }, (_, k) => ({
     pts: P2.roughen(peak(w * (1 - k * 0.12), h * (1 - k * 0.2), 0.16 + (k % 2 ? 0.08 : -0.05)), rnd),
@@ -370,7 +387,7 @@ function buildWorld() {
     car(z, { w: 4.4, d: 2.3, h: 1.3, col, seed, open: true, cargo: (x, cz, yaw, ch, fwd) => {
       for (const [dd, c, sd] of [[-1.0, load, seed + 1], [1.0, P2.shade(load, -0.18), seed + 2]]) {
         const [sx, sz] = fwd(dd);
-        ride(lift(spool(sx, sz, { r: 0.95, h: 1.7, col: c, seed: sd, yaw }), ch * 0.45), z + dd);
+        ride(spool(sx, sz, { r: 0.95, h: 1.7, col: c, seed: sd, yaw }), z + dd);
       }
     } });
     mark(railX(z), z, 3.6);
@@ -380,9 +397,10 @@ function buildWorld() {
   // --- stop 1, the platform (frame 1): the quiet end of the line. One pair of shoes with a tired lace, a bench,
   //     a lamp. Nothing else: the beat is "the detail nobody looks at".
   {
-    const z = STOPS.platform, x = railX(z), yaw = railDir(z), off = 3.6;
+    const z = STOPS.platform, x = railX(z), yaw = railDir(z), off = 5.8;
     const px = x + Math.cos(yaw) * off, pz = z - Math.sin(yaw) * off;
-    boxPiece(px, pz, { w: 11, d: 3.4, h: 0.9, col: C.cream, yaw, seed: 51 });          // the platform: a low deck
+    boxPiece(px, pz, { w: 9, d: 3.2, h: 0.9, col: C.cream, yaw, seed: 51 });           // the platform: a low deck
+    clearOfTrain('platform deck', px, pz, yaw, 9, 3.2);
     sneaker(px + Math.cos(yaw) * 0.2 - 1.2, pz - 1.1, { yaw: yaw - 0.35, lace: C.violetPale, len: 4.4, scale: 1.05 });
     sneaker(px + 1.6, pz - 0.4, { yaw: yaw - 0.2, lace: C.violetPale, len: 4.4, scale: 1.05, flip: true });
     stamp('crate', px + 4.2, pz + 0.6, { yaw: yaw + 0.2, scale: 1.1 });
@@ -395,8 +413,8 @@ function buildWorld() {
     for (const [dx, dz, sc] of [[-7.5, -2.2, 1.0], [6.5, -2.6, 0.9], [-9.5, 2.6, 1.1], [8.5, 2.2, 1.0], [2.0, -3.4, 0.8]])
       stamp('grass', px + dx, pz + dz, { scale: sc, sway: 0.6, yaw: (rnd() - 0.5) * 0.6 });
     mark(px, pz, 7.5);
-    hills(x - 17, z - 9, { w: 15, h: 6.5, n: 3, col: C.hill, yaw: 0.2 }); mark(x - 17, z - 9, 7);
-    hills(x + 14, z - 12, { w: 13, h: 5.5, n: 3, col: C.hillB, yaw: -0.15 }); mark(x + 14, z - 12, 6.5);
+    hills(x - 21, z - 9, { w: 15, h: 6.5, n: 3, col: C.hill, yaw: 0.2, name: 'platform hill L' }); mark(x - 21, z - 9, 7);
+    hills(x + 14, z - 12, { w: 13, h: 5.5, n: 3, col: C.hillB, yaw: -0.15, name: 'platform hill R' }); mark(x + 14, z - 12, 6.5);
   }
 
   // --- stop 2, the colour yard (frame 2, Design): racks of rolls in the brand's family, waiting to be loaded
@@ -404,12 +422,16 @@ function buildWorld() {
     const z = STOPS.yard, x = railX(z), yaw = railDir(z), off = 5.4;
     const yx = x + Math.cos(yaw) * off, yz = z - Math.sin(yaw) * off;
     H.spots.yard = [(x + yx) / 2, (z + yz) / 2 + 1, 0, 0];
-    for (let k = 0; k < 3; k++) {                                       // three low racks, stepped back, stock on top
-      const rx = yx + k * 1.2, rz = yz + 3.0 + k * 3.0, rh = 0.9 + k * 0.35;
-      const rack = boxPiece(rx, rz, { w: 7.0 - k * 0.6, d: 1.6, h: rh, col: C.wood, yaw: yaw + 0.05 * k, seed: 61 + k });
+    // the racks step back ALONG the rail at a constant distance from it: laid out on a straight line instead, the
+    // curve brought the far one into the train's path (the clearance check caught it at 0.05 units)
+    for (let k = 0; k < 3; k++) {
+      const rz0 = z + 2.0 + k * 3.2, rw = 7.0 - k * 0.6, rh = 0.9 + k * 0.35;
+      const [rx, rz] = railPt(rz0, off + k * 1.3), ry = railDir(rz0);
+      const rack = boxPiece(rx, rz, { w: rw, d: 1.6, h: rh, col: C.wood, yaw: ry, seed: 61 + k });
+      clearOfTrain(`rack ${k}`, rx, rz, ry, rw, 1.6);
       for (let i = 0; i < 3; i++) {                                     // the rolls stand on the rack's deck
-        const t = (i - 1) * 2.2, ox = rx - t * Math.sin(yaw), oz = rz + t * Math.cos(yaw);
-        lift(stamp('roll', ox, oz, { scale: 0.95, yaw: yaw + (rnd() - 0.5) * 0.25, level: true, order: rack.order + 0.5 }), rh);
+        const t = (i - 1) * 2.2, ox = rx - t * Math.sin(ry), oz = rz + t * Math.cos(ry);
+        lift(stamp('roll', ox, oz, { scale: 0.95, yaw: ry + (rnd() - 0.5) * 0.25, level: true, order: rack.order + 0.5 }), rh);
       }
       mark(rx, rz, 4.2);
     }
@@ -420,9 +442,10 @@ function buildWorld() {
   // --- stop 3, the workshop (frame 3, Craft): the weaving shed with its lit window, cones of yarn, the loom's
   //     warp printed on a standing frame, crates of finished lace going out to the rail
   {
-    const z = STOPS.works, x = railX(z), yaw = railDir(z), off = 6.2;
+    const z = STOPS.works, x = railX(z), yaw = railDir(z), off = 8.4;
     const wx = x + Math.cos(yaw) * off, wz = z - Math.sin(yaw) * off;
     boxPiece(wx, wz + 3.0, { w: 9.5, d: 5.0, h: 4.8, col: C.kraft, yaw: yaw + 0.06, seed: 71, win: true, label: true });
+    clearOfTrain('workshop shed', wx, wz + 3.0, yaw + 0.06, 9.5, 5.0);
     mark(wx, wz + 3.0, 6.4);
     H.spots.works = [wx - 1, wz - 1, 0, 0];
     // the loom: a standing frame with the warp printed across it, beside the shed door
@@ -437,6 +460,7 @@ function buildWorld() {
       });
       P.innerShade(P2.shade(C.wood, -0.6), { alpha: 0.34, blurPx: 9 });
     }, { x: wx - 7.4, z: wz - 1.2, yaw: yaw + 0.25, solid: 1.2 });
+    clearOfTrain('loom', wx - 7.4, wz - 1.2, yaw + 0.25, 5.1, 0.6);
     mark(wx - 7.4, wz - 1.2, 2.8);
     // cones of yarn in two rows outside the shed, and crates of finished lace going to the rail
     for (let k = 0; k < 6; k++) {
@@ -449,9 +473,10 @@ function buildWorld() {
 
   // --- stop 4, the arrival (frame 4): the same pair of shoes, now laced, the last wagon's spool beside them
   {
-    const z = STOPS.arrival, x = railX(z), yaw = railDir(z), off = 4.2;
+    const z = STOPS.arrival, x = railX(z), yaw = railDir(z), off = 6.0;
     const ax = x + Math.cos(yaw) * off, az = z - Math.sin(yaw) * off;
-    boxPiece(ax, az, { w: 9, d: 3.0, h: 0.9, col: C.cream, yaw, seed: 91 });
+    boxPiece(ax, az, { w: 8, d: 2.8, h: 0.9, col: C.cream, yaw, seed: 91 });
+    clearOfTrain('arrival deck', ax, az, yaw, 8, 2.8);
     sneaker(ax - 1.4, az - 1.2, { yaw: yaw - 0.4, lace: C.violet, len: 4.6, scale: 1.1 });
     sneaker(ax + 2.0, az - 0.3, { yaw: yaw - 0.15, lace: C.cyan, len: 4.6, scale: 1.1, flip: true });
     spool(ax + 4.6, az + 0.4, { r: 1.0, h: 1.3, col: C.violet, seed: 93, yaw });
@@ -462,7 +487,7 @@ function buildWorld() {
       stamp('grass', ax + dx, az + dz, { scale: sc, sway: 0.6, yaw: (rnd() - 0.5) * 0.6 });
     H.spots.arrival = [ax - 0.5, az - 1.5, 0, 0];
     mark(ax, az, 7.5);
-    hills(x + 16, z - 4, { w: 14, h: 6, n: 3, col: C.hillB, yaw: -0.2 }); mark(x + 16, z - 4, 7);
+    hills(x + 16, z - 4, { w: 14, h: 6, n: 3, col: C.hillB, yaw: -0.2, name: 'arrival hill' }); mark(x + 16, z - 4, 7);
   }
 
   // --- the fill between the stops: grass tufts, a few crates and hanks, nothing that competes with the stops
@@ -484,8 +509,8 @@ function buildWorld() {
     else stamp('crate', x, z, { yaw: (rnd() - 0.5) * 0.8, scale: 0.6 + rnd() * 0.3 });
   }
   // the far rows get low hills so a tall frame never shows bare paper at the top
-  for (const [hx, hz, w, h, col] of [[-26, -48, 16, 6, C.hill], [18, -50, 14, 5.5, C.hillB], [-34, -22, 13, 5, C.hillB], [34, 10, 15, 6, C.hill]])
-    if (free(hx, hz, 2)) { hills(hx, hz, { w, h, n: 3, col, yaw: (rnd() - 0.5) * 0.4 }); mark(hx, hz, w * 0.5); }
+  for (const [hx, hz, w, h, col] of [[-32, -48, 16, 6, C.hill], [18, -50, 14, 5.5, C.hillB], [-34, -22, 13, 5, C.hillB], [34, 10, 15, 6, C.hill]])
+    if (free(hx, hz, 2)) { hills(hx, hz, { w, h, n: 3, col, yaw: (rnd() - 0.5) * 0.4, name: `far hill ${hx},${hz}` }); mark(hx, hz, w * 0.5); }
 }
 
 // ---- 6. life: dust in the light, two paper moths, cloud shadows -----------------------------------------------------
@@ -507,7 +532,6 @@ if (!flags.TEST) {
 const FILM = { len: 12, fps: 30, cuts: [4, 8] };
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 const trainZ = (t) => TRAIN_Z0 + (17.5 - TRAIN_Z0) * ease(3.8, 11.4, t);
-const railPt = (z, side = 0) => { const yaw = railDir(z); return [railX(z) + side * Math.cos(yaw), z - side * Math.sin(yaw)]; };
 
 function shot(t) {
   if (t < FILM.cuts[0]) {                                              // A: a slow truck past the platform
