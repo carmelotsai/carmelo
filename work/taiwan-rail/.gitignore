@@ -4,3 +4,6 @@ three.core.js
 lib/
 harness.js
 frames/
+!lib/
+lib/*
+!lib/paperkit-3d.js

@@ -89,11 +89,11 @@ for (let k = 0; k < 14; k++) { rnd = P2.rng(900 + k); const z = -74 + k * 7.6 + 
   for (let k = 0; k < 3; k++) { const zk = pz - 4 + k * 4.05, [qx, qz] = tPt(zk, -3.9), qy = tDir(zk);
     popup(null, null, { node: prismFold([[-1.4, 0], [1.4, 0], [1.4, -4.1], [-1.4, -4.1]], { h: 0.5, roof: 'flat', paper: H.paper, seed: 6600 + k, center: true, paints: { wall: (P) => { feltBase(P, '#b8ab94', 0.08); P.innerShade('#3c382f', { alpha: 0.26, blurPx: 7 }); }, roof: (P) => { const { box } = P; feltBase(P, '#cfc2a8', 0.08); P.layer((g) => { g.fillStyle = '#e8c84a'; g.fillRect(box.x1 - box.w * 0.12, box.y0 - 1, box.w * 0.1, box.h + 2); }, '#e8c84a', { lip: 0.6 }); P.innerShade('#3c382f', { alpha: 0.24, blurPx: 7 }); } }, print: { pxPerUnit: 40 } }), height: 0.5, x: qx, z: qz, yaw: qy, solid: 0 });
     K.clearOfTrain(`platform ${k}`, qx, qz, qy, 2.8, 4.1); }
-  const [sx, sz] = tPt(pz - 3, -16);
+  const [sx, sz] = tPt(pz - 3.5, -4.4);   // a small wooden shelter on the platform (a big house here stood in the side shot's foreground)
   const paintWood = (P) => { const { box } = P; feltBase(P, C.wood, 0.08); P.marks('stripe', { color: P2.shade(C.wood, -0.25), alpha: 0.35, size: 0.06 }); P.layer((g) => { g.fillStyle = '#ffd890'; D.rect(g, box.x0 + box.w * 0.15, box.y0 + box.h * 0.32, box.w * 0.2, box.h * 0.3, box.w * 0.02); D.rect(g, box.x0 + box.w * 0.65, box.y0 + box.h * 0.32, box.w * 0.2, box.h * 0.3, box.w * 0.02); g.fillStyle = '#4a3020'; D.rect(g, box.x0 + box.w * 0.42, box.y0, box.w * 0.16, box.h * 0.6, box.w * 0.02); }, '#ffd890', { lip: 0.8 }); P.innerShade('#2a1a10', { alpha: 0.28, blurPx: 8 }); };
   const paintRoof = (P) => { feltBase(P, C.roof, 0.1); P.marks('stripe', { color: P2.shade(C.roof, -0.25), alpha: 0.4, size: 0.1 }); P.innerShade('#1e0e08', { alpha: 0.3, blurPx: 7 }); };
-  popup(null, null, { node: boxFold({ w: 6.4, d: 3.6, wallH: 2.6, roofH: 1.6, overhang: 0.4, paper: H.paper, seed: 6650, paints: { front: paintWood, gable: paintWood, roof: paintRoof }, print: { pxPerUnit: 40 } }), height: 4.2, x: sx, z: sz, yaw, solid: 3.2 });
-  K.clearOfTrain('station', sx, sz, yaw, 7.2, 4.4);
+  popup(null, null, { node: boxFold({ w: 2.8, d: 1.5, wallH: 1.5, roofH: 0.8, overhang: 0.25, paper: H.paper, seed: 6650, paints: { front: paintWood, gable: paintWood, roof: paintRoof }, print: { pxPerUnit: 40 } }), height: 2.3, x: sx, z: sz, yaw, solid: 1.2 });
+  K.clearOfTrain('shelter', sx, sz, yaw, 3.3, 1.9);
   const [bx, bz] = tPt(SIGN_Z, -4.8); K.stationSign('阿里山', 'Alishan', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4);
 }
 // the giant red cypresses (神木): bark-ribbed trunks far taller than the train, crowns of dark clumps high above,

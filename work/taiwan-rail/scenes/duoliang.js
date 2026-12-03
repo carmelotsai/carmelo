@@ -117,12 +117,12 @@ const CARS = [];
   const glass = (P) => { const { box } = P; feltBase(P, '#f2eee4', 0.06); P.layer((g) => { g.fillStyle = '#4a5a68'; g.fillRect(box.x0 + box.w * 0.1, box.y0 + box.h * 0.2, box.w * 0.8, box.h * 0.6); }, '#4a5a68', { lip: 0.5 }); };
   const tyre = (P) => feltBase(P, '#2a2826', 0.06);
   const mk = (col, k, bus) => { const G = new H.THREE.Group(), L = bus ? 3.4 : 1.9;
-    G.add(K.standing(K.plan(1.0, L), bus ? 1.3 : 0.5, { wall: body(col), roof: body(col) }, 5800 + k * 7, { y: 0.18 }));
-    if (!bus) G.add(K.standing(K.plan(0.86, 1.0), 0.4, { wall: glass, roof: body(col) }, 5810 + k * 7, { y: 0.68, z: 0.1 }));
+    G.add(K.standing(K.plan(1.0, L), bus ? 1.4 : 0.6, { wall: body(col), roof: body(col) }, 5800 + k * 7, { y: 0.18 }));
+    if (!bus) G.add(K.standing(K.plan(0.86, 1.0), 0.4, { wall: glass, roof: body(col) }, 5810 + k * 7, { y: 0.78, z: 0.1 }));
     for (const [px, pz] of [[-0.5, -L * 0.32], [0.5, -L * 0.32], [-0.5, L * 0.32], [0.5, L * 0.32]]) G.add(K.card(K.disc(0.18), tyre, 5820 + k, { x: px, y: 0.0, z: pz, ry: Math.PI / 2 }));
     return G; };
-  [['#d8452e', 0, 0, false], ['#f2ead6', 1, 13, true], ['#3f6f9a', 2, 27, false]].forEach(([col, k, off, bus]) => { const h = popup(null, null, { node: mk(col, k, bus), height: 1.6, x: tX(0) + ROAD_SIDE, z: 0, yaw: 0, level: true }); CARS.push({ h, y: h.group.position.y, off }); K.STANDING.push(h); }); }
-const placeCars = (t) => { for (const c of CARS) { const z = ENGINE_Z + 12 + c.off - 3.6 * t; c.h.group.position.set(tX(z) + ROAD_SIDE, c.y, z); c.h.group.rotation.y = tDir(z) + Math.PI; } };
+  [['#d8452e', 0, 4, false], ['#f2ead6', 1, 11, true], ['#3f6f9a', 2, 19, false]].forEach(([col, k, off, bus]) => { const h = popup(null, null, { node: mk(col, k, bus), height: 1.6, x: tX(0) + ROAD_SIDE, z: 0, yaw: 0, level: true }); CARS.push({ h, y: h.group.position.y, off }); K.STANDING.push(h); }); }
+const placeCars = (t) => { for (const c of CARS) { const z = ENGINE_Z + c.off + 3.9 * t; c.h.group.position.set(tX(z) + ROAD_SIDE, c.y, z); c.h.group.rotation.y = tDir(z); } };
 // the mountainside: layered green hill cards up the slope, broadleaf and palms below them; nothing tall by the line
 for (const [z, w, h, col] of [[-62, 26, 9, C.slope], [-38, 24, 8, C.slopeB], [-14, 26, 9.5, C.slope], [10, 24, 8, C.slopeB], [30, 22, 8, C.slope]]) {
   for (let k = 0; k < 3; k++) { const [x, zz] = tPt(z + k * 1.4, -24 - k * 1.2); popup(P2.roughen((() => { const ww = w * (1 - k * 0.12), hh = h * (1 - k * 0.2), p = [[ww / 2, 0]]; for (let i = 1; i < 26; i++) { const t = i / 26, px = ww / 2 - t * ww, kk = Math.min(1, Math.abs(px / (ww / 2) - 0.1)); p.push([px, hh * (1 - Math.pow(kk, 1.8))]); } p.push([-ww / 2, 0]); return p; })(), rnd), hill(P2.shade(col, -0.16 + k * 0.12)), { x, z: zz, yaw: tDir(z), solid: w * 0.4 }); }
