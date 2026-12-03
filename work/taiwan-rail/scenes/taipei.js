@@ -74,6 +74,8 @@ let ord = 0;
 const onDeck = (node, x, z, height, o = {}) => popup(null, null, { node, height, x, z, yaw: 0, level: true, parent: DECKG, order: (ord++) * 0.01 + (40 - z) / 5, ...o });
 
 // ---- the train -----------------------------------------------------------------------------------------------------
+// the name board on the tunnel's back wall, facing the cutaway
+{ const z = -3, yaw = -Math.PI / 2 + 0.1, h = K.stationSign('台北', 'Taipei', 2.75, z, { yaw, scale: 0.85 }); h.group.position.y = 1.3; K.STANDING.push(h); K.clearOfTrain('station sign', 2.75, z, yaw, 4.6 * 0.85, 0.4); }
 const ENG = K.train(ENGINE_Z, { coaches: 4 });
 
 // ---- the city on the deck ----------------------------------------------------------------------------------------------

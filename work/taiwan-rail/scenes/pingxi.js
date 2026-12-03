@@ -39,7 +39,6 @@ const H = createHarness({
   roam: true, autoOpen: false, crossTurn: 40,
 });
 const K = createRailKit(H, { x: pX, dir: pDir });
-K.stationSign = () => null;   // the place names are captions now
 const { D, feltBase, tPt, standing, plan, popup } = K;
 let rnd = P2.rng(3301);
 
@@ -196,7 +195,7 @@ for (let gz = -86; gz <= 36; gz += 4.2) for (const side of [-1, 1]) for (const o
 }
 for (const [z, side, w] of [[-60, -1, 22], [-40, 1, 20], [-15, -1, 24], [10, 1, 22], [-70, 1, 24]]) { const [x, zz] = tPt(z, side * 34); hills(x, zz, { w, h: 7.5, col: side > 0 ? C.hill : C.hillB, yaw: pDir(z) + Math.PI + 0.3 }); }
 // the station board at the end of the street, on the camera side, facing the last shot's lens
-const signYaw = pDir(SIGN_Z) - 0.9;
+const signYaw = pDir(SIGN_Z) + Math.PI + 0.3;
 { const [x, z] = tPt(SIGN_Z, -4.8); K.stationSign('十分', 'Shifen', x, z, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', x, z, signYaw, 4.6 * 1.25, 0.4); }
 
 // ---- the film: 11 s, three shots -------------------------------------------------------------------------------

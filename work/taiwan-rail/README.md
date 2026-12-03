@@ -1,8 +1,8 @@
 # 紙雕台灣環島小火車 · Paper Taiwan round-island railway
 
 A ~58 s vertical (1080x1920) papercraft film. The Alishan Shay No. 21 (with "TAIWAN" on its cab plate and four cedar
-coaches) runs round Taiwan as a mascot. It leaves Alishan and never stops. The places are named by paper caption
-cards laid over the film, not by boards in the scene.
+coaches) runs round Taiwan as a mascot. It leaves Alishan and never stops. Each place is named by a station board
+standing in the scene beside the line, turned to face that segment's camera.
 
 | # | Segment | Page | Scene |
 |---|---------|------|-------|
@@ -26,6 +26,6 @@ cards laid over the film, not by boards in the scene.
 of the train clear.
 
 Each segment is 7.5 s (the finale 8.5 s) with two shots: a wide one, then a side truck. Render each with the papercraft
-capture runner (`<seg>:timeline=7.5,30 --page <seg>.html --size reel`). Then overlay each segment's caption card
-(fading in and out) and join the segments with 0.5 s crossfades (ffmpeg `overlay` + `xfade`). `frames/` is not
+capture runner (`<seg>:timeline=7.5,30 --page <seg>.html --size reel`). Then join the segments with 0.5 s crossfades
+(ffmpeg `xfade`). `frames/` is not
 committed.

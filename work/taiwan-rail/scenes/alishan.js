@@ -35,7 +35,6 @@ const H = createHarness({
   roam: true, autoOpen: false, crossTurn: 40,
 });
 const K = createRailKit(H, { x: tX, dir: tDir, colors: { conifer: C.cypress } });
-K.stationSign = () => null;   // the place names are captions now
 const { D, feltBase, tPt, popup } = K;
 const TS = K.motion({ speed: 3.0, accel: 1.3, start: 0.3 });   // the journey starts here: the train pulls out of the station
 let rnd = P2.rng(6611);
@@ -74,7 +73,7 @@ const POOL = {};
 const pool = (name, n, make, o = {}) => { POOL[name] = Array.from({ length: n }, (_, i) => { const [pts, paint] = make(i); return { pts, mat: H.printed(pts, paint, { res: 0.85, ...o }) }; }); };
 const stamp = (name, x, z, o = {}) => { const v = POOL[name][Math.floor(rnd() * POOL[name].length)]; return popup(v.pts, null, { materials: v.mat, x, z, ...o }); };
 pool('conifer', 3, K.conifer);   // single cards turned to the cameras: a slotted cross's seam glinted white in the low sun
-const signYaw = tDir(SIGN_Z) - 0.9;
+const signYaw = tDir(SIGN_Z) + Math.PI + 0.3;   // the board faces the camera behind the northbound train
 // the sightline from the board camera passes over the line toward the cloud sea; nothing tall in it
 const SIGHT = (() => { const [sx, sz] = tPt(SIGN_Z, -1.8); return { x0: sx, z0: sz, x1: sx + Math.sin(signYaw) * 30, z1: sz + Math.cos(signYaw) * 30 }; })();
 const inSight = (x, z) => { const { x0, z0, x1, z1 } = SIGHT, dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 6.5; };
@@ -131,7 +130,7 @@ giant(-22, 5.1, 19, 1.3, 7002);
 giant(-50, 5.0, 21, 1.5, 7003);
 giant(-64, -7.5, 17, 1.2, 7004);
 giant(-74, -8.5, 20, 1.4, 7005);
-K.stationSign('神木', 'Sacred Tree', gx - 2.6, gz + 2.2, { yaw: tDir(-36) - 1.3, scale: 0.6, seed: 9400 });
+K.stationSign('神木', 'Sacred Tree', gx - 2.6, gz + 2.2, { yaw: tDir(-36) + Math.PI + 0.3, scale: 0.6, seed: 9400 });
 // the cypress forest on the land side, thinning near the line; a few on the ridge lip
 const SPEED = 2.8, OFF = 0.3, DIST = 40, PITCH = 38;
 const inShotB = (x, z) => {   // the side-truck camera's sightline to the train (shot B, 4-8 s): nothing tall in it

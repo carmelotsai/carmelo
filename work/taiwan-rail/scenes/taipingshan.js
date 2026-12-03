@@ -38,7 +38,6 @@ const H = createHarness({
   roam: true, autoOpen: false, crossTurn: 40,
 });
 const K = createRailKit(H, { x: tX, dir: tDir, colors: { conifer: C.cypress } });
-K.stationSign = () => null;   // the place names are captions now
 const { D, feltBase, tPt, popup } = K;
 let rnd = P2.rng(4411);
 
@@ -86,7 +85,7 @@ const POOL = {};
 const pool = (name, n, make, o = {}) => { POOL[name] = Array.from({ length: n }, (_, i) => { const [pts, paint] = make(i); return { pts, mat: H.printed(pts, paint, { res: 0.85, ...o }) }; }); };
 const stamp = (name, x, z, o = {}) => { const v = POOL[name][Math.floor(rnd() * POOL[name].length)]; return popup(v.pts, null, { materials: v.mat, x, z, ...o }); };
 pool('cypress', 3, K.conifer, { cross: true }); pool('treeFern', 2, treeFern); pool('fern', 3, fern); pool('rock', 2, mossRock);
-const SIGN_SIDE = -4.8, signYaw = tDir(SIGN_Z) - 0.9;
+const SIGN_SIDE = -4.8, signYaw = tDir(SIGN_Z) - 1.2;
 const SIGHT = (() => { const [sx, sz] = tPt(SIGN_Z, -1.8); return { x0: sx, z0: sz, x1: sx + Math.sin(signYaw) * 30, z1: sz + Math.cos(signYaw) * 30 }; })();
 const inSight = (x, z) => { const { x0, z0, x1, z1 } = SIGHT, dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 6.5; };
 const SPEED = 2.6, OFF = 0.36, DIST = 42, PITCH = 40;

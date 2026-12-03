@@ -91,6 +91,8 @@ for (let k = 0, zc = -85; zc < 52; zc += SPAN, k++) {
   const h = popup(null, null, { node: G, height: 14, x: 0, z: zc, yaw: 0, level: true }); K.STANDING.push(h); }
 
 // ---- the train -----------------------------------------------------------------------------------------------------
+// the name board on the west platform, up on the viaduct
+{ const h = K.stationSign('台中', 'Taichung', -4.6, ST0 + 0.6, { yaw: Math.PI + 0.15, scale: 1.0 }); h.group.position.y = DECK + 0.8; K.STANDING.push(h); }
 const ENG = K.train(ENGINE_Z, { coaches: 4 });
 
 // ---- the old red-brick station on the street, facing the viaduct --------------------------------------------------

@@ -128,6 +128,9 @@ const CARS = [];
     CARS.push({ h, y: h.group.position.y + RDECK, z0, dir }); K.STANDING.push(h); }); }
 const placeCars = (t) => { for (const c of CARS) { c.h.group.position.set(RX + c.dir * 1.6, c.y, c.z0 + c.dir * 3.0 * t); } };
 
+// the name board on the gravel bar beside the railway bridge, on the camera's side
+{ const x = -6.4, z = ENGINE_Z + 16; K.stationSign('西螺大橋', 'Xiluo Bridge', x, z, { yaw: Math.PI + 0.3, scale: 1.3 }); K.clearOfTrain('station sign', x, z, Math.PI + 0.3, 4.6 * 1.3, 0.4); }
+
 // ---- the train -----------------------------------------------------------------------------------------------------
 const ENG = K.train(ENGINE_Z, { coaches: 4 });
 

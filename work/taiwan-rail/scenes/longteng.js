@@ -80,6 +80,7 @@ for (let k = 0; k < PIERS.length - 1; k++) {
 }
 
 // ---- the train -----------------------------------------------------------------------------------------------------
+{ const z = ENGINE_Z + 17, x = tX(z) - 5.6; K.stationSign('龍騰斷橋', 'Longteng Bridge', x, z, { yaw: tDir(z) + Math.PI + 0.3, scale: 1.25 }); K.clearOfTrain('station sign', x, z, tDir(z) + Math.PI + 0.3, 4.6 * 1.25, 0.4); }
 const ENG = K.train(ENGINE_Z, { coaches: 4 });
 
 // ---- tung trees in blossom, hills behind --------------------------------------------------------------------------
