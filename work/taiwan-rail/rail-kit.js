@@ -11,15 +11,16 @@ export const TRAIN_C = {
   green: '#6f8f52', greenLight: '#8aa865', greenDeep: '#4e7444', conifer: '#4f6b4a',
 };
 
-export function createRailKit(H, { x: tX, dir: tDir, colors = {} }) {
+export function createRailKit(H, { x: tX, dir: tDir, colors = {}, elev = () => 0 }) {   // elev(z): the line's height (a viaduct, a ramp underground)
   const C = { ...TRAIN_C, ...colors };
   const D = P2.draw2, PX = 52;
   const popup = (pts, paint, o = {}) => H.popup(pts, paint, o);
   const feltBase = (P, c, k = 0.1) => { P.gradient(P2.shade(c, k), P2.shade(c, -k * 1.6), 0.45); P.felt(0.45); };
   const tPt = (z, side = 0) => { const y = tDir(z); return [tX(z) + side * Math.cos(y), z - side * Math.sin(y)]; };
   // a card in the part's own frame: outline pts in (x, y), facing +z, no fold (it floats on the group)
-  const card = (pts, paint, seed, { x = 0, y = 0, z = 0, ry = 0, folds = [] } = {}) => {
-    const m = makeCard(pts, { paint, paper: H.paper, thickness: 0.06, edgeWidth: 0.05, pxPerUnit: PX, seed, back: 'mirror', folds });
+  const card = (pts, paint, seed, { x = 0, y = 0, z = 0, ry = 0, rx = 0, folds = [], holes = null, px = PX } = {}) => {
+    const m = makeCard(pts, { paint, paper: H.paper, thickness: 0.06, edgeWidth: 0.05, pxPerUnit: px, seed, back: 'mirror', folds, holes });
+    m.rotation.x = rx;
     m.position.set(x, y, z); m.rotation.y = ry; return m;
   };
   // a standing prism (any plan) with its base at y
@@ -231,7 +232,7 @@ export function createRailKit(H, { x: tX, dir: tDir, colors = {} }) {
     const [x] = tPt(zc), h = popup(null, null, { node, height, x, z: zc, yaw: tDir(zc), level: true });
     TRAIN.push({ h, z: zc, y: h.group.position.y }); return h;
   }
-  const placeTrain = (sAlong) => { for (const p of TRAIN) { const z = p.z + sAlong; p.h.group.position.set(tX(z), p.y, z); p.h.group.rotation.y = tDir(z); } };
+  const placeTrain = (sAlong) => { for (const p of TRAIN) { const z = p.z + sAlong; p.h.group.position.set(tX(z), p.y + elev(z), z); p.h.group.rotation.y = tDir(z); } };
   function train(engineZ, { coaches = 4, num = '21' } = {}) {
     const eng = engine(num);
     placeOnLine(eng, engineZ, { height: 5 });
@@ -249,7 +250,7 @@ export function createRailKit(H, { x: tX, dir: tDir, colors = {} }) {
     const meshes = Array.from({ length: N }, (_, i) => { const m = new H.THREE.Mesh(geo, mats[i % 3]); m.visible = false; m.frustumCulled = false; H.scene.add(m); return m; });
     const Ls = eng.userData.stackTop.position;
     const hash = (j) => { const v = Math.sin(j * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-    const stackAt = (tau) => { const z = engineZ + trainS(tau), yaw = tDir(z), c = Math.cos(yaw), sn = Math.sin(yaw); return [tX(z) + Ls.x * c + Ls.z * sn, Ls.y, z - Ls.x * sn + Ls.z * c]; };
+    const stackAt = (tau) => { const z = engineZ + trainS(tau), yaw = tDir(z), c = Math.cos(yaw), sn = Math.sin(yaw); return [tX(z) + Ls.x * c + Ls.z * sn, Ls.y + elev(z), z - Ls.x * sn + Ls.z * c]; };
     return { update(t, camera) {
       let k = 0;
       const j1 = Math.floor(t / EVERY), j0 = Math.max(0, Math.ceil((t - LIFE) / EVERY));
@@ -290,6 +291,13 @@ export function createRailKit(H, { x: tX, dir: tDir, colors = {} }) {
     return popup(pts, paint, { x, z, yaw, scale, solid: 0.6 });
   }
 
+  // ---- the line printed on the ground: a bed, sleepers across it, two rails (inside printGround's draw) ----------------
+  function printTrack({ g, ppu, X, Z, torn, band, ribbon }, { z0 = -80, z1 = 40, bed = '#b8ae98', sleeper = '#5d5440', rail = '#5a5650', bedW = 1.9, every = 1.0 } = {}) {
+    if (bed) torn(band(tX, () => bedW), P2.rgba(bed, 0.85), 'rgba(240,236,224,0.35)');
+    for (let z = z0; z < z1; z += every) { const a = tDir(z); g.save(); g.translate(X(tX(z)), Z(z)); g.rotate(-a); g.fillStyle = P2.rgba(sleeper, 0.85); g.fillRect(-1.15 * ppu, -0.2 * ppu, 2.3 * ppu, 0.4 * ppu); g.restore(); }
+    for (const s2 of [-1, 1]) { ribbon((z) => tX(z) + s2 * 0.62, 0.16, P2.rgba(rail, 0.95), undefined, undefined, 0.02); ribbon((z) => tX(z) + s2 * 0.62 - 0.03, 0.05, P2.rgba('#b8b4ac', 0.7), undefined, undefined, 0.02); }
+  }
+
   // ---- clearance: a long straight piece beside the curving line must clear the train along its whole length ------
   // a stop's reveal: everything but the train (and pieces in STANDING) lies flat at the start, then rises in a wave
   // rolling down the line from z0 to z1, so the world pops up around the running train
@@ -311,5 +319,5 @@ export function createRailKit(H, { x: tX, dir: tDir, colors = {} }) {
   const tDist = (x, z) => { let d = 1e9; for (let s2 = -8; s2 <= 8; s2 += 0.25) d = Math.min(d, Math.hypot(x - tX(z + s2), s2)); return d; };
 
   return { C, D, PX, popup, feltBase, tPt, card, standing, lying, plan, disc, rivets, paintIron, engine, coach,
-    broadleaf, conifer, TRAIN, STANDING, placeOnLine, placeTrain, train, motion, makeSteam, stationSign, clearOfTrain, tDist, TRAIN_HALF, popWave };
+    broadleaf, conifer, TRAIN, STANDING, placeOnLine, placeTrain, train, motion, makeSteam, stationSign, clearOfTrain, tDist, TRAIN_HALF, popWave, printTrack };
 }

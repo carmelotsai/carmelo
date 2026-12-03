@@ -22,7 +22,7 @@ const C = { floor: '#6d7a52', moss: '#7d8a5a', cypress: '#4e6a4a', trunk: '#8a5a
 const tX = (z) => -3 + z * 0.15 + Math.sin(z * 0.07 + 0.8) * 2.6;
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
 const EDGE = (z) => tX(z) + 7.5 + Math.sin(z * 0.17) * 1.0;          // the ridge edge on the +x side; clouds beyond
-const ENGINE_Z = -24, LEN = 11, SIGN_Z = 6;
+const ENGINE_Z = -8, LEN = 7.5, SIGN_Z = 6;
 
 const SUNRISE = { ...MOODS.golden, dir: [-0.7, 0.55, 0.45], post: { ...MOODS.golden.post, haze: '#f6dcc0', hazeStart: 20, hazeEnd: 90, hazeAmount: 0.45, vignette: 0.1, vignetteColor: '#3a2418' } };
 const H = createHarness({
@@ -34,7 +34,9 @@ const H = createHarness({
   roam: true, autoOpen: false, crossTurn: 40,
 });
 const K = createRailKit(H, { x: tX, dir: tDir, colors: { conifer: C.cypress } });
+K.stationSign = () => null;   // the place names are captions now
 const { D, feltBase, tPt, popup } = K;
+const TS = K.motion({ speed: 3.0, accel: 1.3, start: 0.3 });   // the journey starts here: the train pulls out of the station
 let rnd = P2.rng(6611);
 
 // ---- the printed ground: the forest floor on the ridge, the line, and beyond the edge the cloud sea --------------
@@ -124,7 +126,7 @@ K.stationSign('神木', 'Sacred Tree', gx - 2.6, gz + 2.2, { yaw: tDir(-36) - 1.
 // the cypress forest on the land side, thinning near the line; a few on the ridge lip
 const SPEED = 2.8, OFF = 0.3, DIST = 40, PITCH = 38;
 const inShotB = (x, z) => {   // the side-truck camera's sightline to the train (shot B, 4-8 s): nothing tall in it
-  for (let t = 4; t <= 8; t += 0.5) { const zt = ENGINE_Z + SPEED * t + 0.3, a = tDir(zt) - Math.PI / 2 + OFF, h = DIST * Math.cos(PITCH * Math.PI / 180);
+  for (let t = 3.5; t <= 7; t += 0.5) { const zt = ENGINE_Z + TS(t) + 0.3, a = tDir(zt) - Math.PI / 2 + OFF, h = DIST * Math.cos(PITCH * Math.PI / 180);
     const x0 = tX(zt), z0 = zt, dx = Math.sin(a) * h, dz = Math.cos(a) * h, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (h * h)));
     if (Math.hypot(x - x0 - dx * u, z - z0 - dz * u) < 5.5) return true; }
   return false; };
@@ -143,13 +145,13 @@ const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, see
 life.flock({ size: 5, every: 6, height: 10, colors: ['#3a3040', '#4a3a44'] });
 
 // ---- the film: 11 s, three shots, ending on the board and the sunrise ---------------------------------------------------
-const trainS = K.motion({ speed: 2.8, accel: 50, start: 0 });
+const trainS = TS;
 const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [0.25, -0.05] });
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-const CUTS = [4, 8];
+const CUTS = [3.5, 99];
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; return { tgt: [tX(z) + 6, 2.0, z], azim: tDir(z) - 1.3 + 0.12 * u, pitchDeg: 34 - 4 * u, dist: 74 - 10 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], CUTS[1], t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.3 - 0.1 * u, pitchDeg: 38, dist: 40, deep: false }; }
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.3 - 0.1 * u, pitchDeg: 38, dist: 40, deep: false }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx + 2.5, 3.4, sz - 2.5], azim: signYaw, pitchDeg: 24 - 4 * u, dist: 36 + 6 * u, deep: false };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };

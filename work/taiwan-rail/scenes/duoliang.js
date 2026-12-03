@@ -22,7 +22,7 @@ const C = { deep: '#2f6f9a', mid: '#3f8fb8', shallow: '#6fc0c8', foam: '#f4f1e8'
 const tX = (z) => -2 + z * 0.22 + Math.sin(z * 0.06 + 0.4) * 3.2;
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
 const SHORE = (z) => tX(z) + 6.8 + Math.sin(z * 0.21) * 0.8 + Math.sin(z * 0.53 + 1) * 0.4;   // the shoreline, on the line's +x side
-const ENGINE_Z = -22, LEN = 11, SIGN_Z = 6;
+const ENGINE_Z = -22, LEN = 8.5, SIGN_Z = 6;
 const ROAD_SIDE = 3.4;
 
 const H = createHarness({
@@ -34,6 +34,7 @@ const H = createHarness({
   roam: true, autoOpen: false, crossTurn: 40,
 });
 const K = createRailKit(H, { x: tX, dir: tDir });
+K.stationSign = () => null;   // the place names are captions now
 const { D, feltBase, tPt, popup } = K;
 let rnd = P2.rng(5511);
 
@@ -104,7 +105,7 @@ const totem = (k) => [P2.fromDrawing((g) => { D.rect(g, -0.55, 0, 1.1, 3.4, 0.08
     P.layer((g) => { g.fillStyle = '#f2e6c8'; g.beginPath(); g.arc(cx - u * 0.14, box.y0 + u * 3.3, u * 0.07, 0, 7); g.arc(cx + u * 0.14, box.y0 + u * 3.3, u * 0.07, 0, 7); g.fill(); }, '#f2e6c8', { lip: 0.4 });
     P.layer((g) => { for (let i = 0; i < 4; i++) { const y = box.y0 + u * (0.3 + i * 0.4); g.fillStyle = i % 2 ? '#c8452e' : '#2a2620'; g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + u * 0.4, y + u * 0.2); g.lineTo(cx, y + u * 0.4); g.lineTo(cx - u * 0.4, y + u * 0.2); g.closePath(); g.fill(); g.fillStyle = '#e8c84a'; g.beginPath(); g.arc(cx, y + u * 0.2, u * 0.06, 0, 7); g.fill(); } }, '#c8452e', { lip: 0.6 });
     P.innerShade('#22201c', { alpha: 0.3, blurPx: 6 }); }];
-for (const [dz, k] of [[-4.3, 0], [4.3, 1]]) { const [x, z] = tPt(SIGN_Z + dz, -5.2), [pts, paint] = totem(k); popup(pts, paint, { x, z, yaw: signYaw, scale: 1.7 }); K.clearOfTrain(`totem ${k}`, x, z, signYaw, 2.4, 0.4); }
+for (const [dz, k] of [[4.3, 1], [9.5, 0]]) { const [x, z] = tPt(SIGN_Z + dz, -5.2), [pts, paint] = totem(k); popup(pts, paint, { x, z, yaw: signYaw, scale: 1.7 }); K.clearOfTrain(`totem ${k}`, x, z, signYaw, 2.4, 0.4); }
 // a Paiwan slate house (石板屋): low stone walls, a grey slate roof, carved boards by the door
 { const [x, z] = tPt(-14, -9.5), yaw = tDir(-14);
   const slateWall = (P) => { const { box } = P; feltBase(P, '#8a877e', 0.1); P.draw((g) => { g.strokeStyle = P2.rgba('#5a574e', 0.6); g.lineWidth = Math.max(1.4 * P.px, box.h * 0.02); for (let r = 0; r < 6; r++) { const y = box.y0 + box.h * (r + 0.5) / 6; g.beginPath(); g.moveTo(box.x0, y); g.lineTo(box.x1, y); g.stroke(); } }); P.layer((g) => { g.fillStyle = '#2a2620'; D.rect(g, box.x0 + box.w * 0.42, box.y0, box.w * 0.16, box.h * 0.75, box.w * 0.02); g.fillStyle = '#c8452e'; g.fillRect(box.x0 + box.w * 0.34, box.y0, box.w * 0.05, box.h * 0.8); g.fillRect(box.x0 + box.w * 0.61, box.y0, box.w * 0.05, box.h * 0.8); }, '#2a2620', { lip: 0.7 }); P.innerShade('#22201c', { alpha: 0.28, blurPx: 7 }); };
@@ -129,7 +130,7 @@ for (const [z, w, h, col] of [[-62, 26, 9, C.slope], [-38, 24, 8, C.slopeB], [-1
 }
 const SPEED = 3.2, OFF = 0.3, DIST = 42, PITCH = 46;
 const inShotB = (x, z) => {   // the side-truck camera's sightline to the train (shot B, 4-8 s): nothing tall in it
-  for (let t = 4; t <= 8; t += 0.5) { const zt = ENGINE_Z + SPEED * t + 0.3, a = tDir(zt) - Math.PI / 2 + OFF, h = DIST * Math.cos(PITCH * Math.PI / 180);
+  for (let t = 3.5; t <= 8; t += 0.5) { const zt = ENGINE_Z + SPEED * t + 0.3, a = tDir(zt) - Math.PI / 2 + OFF, h = DIST * Math.cos(PITCH * Math.PI / 180);
     const x0 = tX(zt), z0 = zt, dx = Math.sin(a) * h, dz = Math.cos(a) * h, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (h * h)));
     if (Math.hypot(x - x0 - dx * u, z - z0 - dz * u) < 5.5) return true; }
   return false; };
@@ -160,11 +161,11 @@ life.flyers({ count: 5, colors: ['#e7c35a', '#e09a3a'], size: 0.14, roam: 2.2, h
 const trainS = K.motion({ speed: 3.2, accel: 50, start: 0 });
 const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [0.3, -0.05] });
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-const CUTS = [4, 8];
+const CUTS = [3.5, 99];
 // from the mountain side looking out over the line to the sea: the blue fills the top of the tall frame
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; return { tgt: [tX(z) + 4, 2.0, z], azim: tDir(z) - 1.25 + 0.15 * u, pitchDeg: 50 - 4 * u, dist: 78 - 12 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], CUTS[1], t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.3 - 0.1 * u, pitchDeg: 46, dist: 42, deep: false }; }
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.3 - 0.1 * u, pitchDeg: 46, dist: 42, deep: false }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx, 2.6, sz], azim: signYaw, pitchDeg: 42 - 2 * u, dist: 34 + 4 * u, deep: false };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };

@@ -21,7 +21,7 @@ import { polarCameraPos, checkContinuity } from 'papercraft/lib/paper-motion.js'
 const C = { floor: '#6f7d5e', moss: '#6e8a4e', mossLight: '#86a060', earth: '#8a7a5c', sleeper: '#5d5440', rust: '#6b5a4a', cypress: '#4a6650', fern: '#5f7f4a', stump: '#7a6248', rock: '#8a8a7c' };
 const tX = (z) => -2 + z * 0.18 + Math.sin(z * 0.09) * 3.0 + Math.sin(z * 0.05 + 1) * 2.0;
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
-const ENGINE_Z = -20, LEN = 11, SIGN_Z = 8;
+const ENGINE_Z = -20, LEN = 7.5, SIGN_Z = 8;
 const LAKE = { x: 6.5, z: -15, rx: 6.2, rz: 4.6 };                 // 翠峰湖 Cuifeng Lake: opens up beside the line behind the train in shot B
 const inLake = (x, z, m = 1.6) => ((x - LAKE.x) / (LAKE.rx * m)) ** 2 + ((z - LAKE.z) / (LAKE.rz * m)) ** 2 < 1;
 const BONG_SIDE = 4.3;                                                 // the 蹦蹦車's narrow line beside the main one
@@ -38,6 +38,7 @@ const H = createHarness({
   roam: true, autoOpen: false, crossTurn: 40,
 });
 const K = createRailKit(H, { x: tX, dir: tDir, colors: { conifer: C.cypress } });
+K.stationSign = () => null;   // the place names are captions now
 const { D, feltBase, tPt, popup } = K;
 let rnd = P2.rng(4411);
 
@@ -90,7 +91,7 @@ const SIGHT = (() => { const [sx, sz] = tPt(SIGN_Z, -1.8); return { x0: sx, z0: 
 const inSight = (x, z) => { const { x0, z0, x1, z1 } = SIGHT, dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 6.5; };
 const SPEED = 2.6, OFF = 0.36, DIST = 42, PITCH = 40;
 const inShotB = (x, z) => {   // the side-truck camera's sightline to the train (shot B, 4-8 s): nothing tall in it
-  for (let t = 4; t <= 8; t += 0.5) { const zt = ENGINE_Z + SPEED * t + 0.3, a = tDir(zt) - Math.PI / 2 + OFF, h = DIST * Math.cos(PITCH * Math.PI / 180);
+  for (let t = 3.5; t <= 7; t += 0.5) { const zt = ENGINE_Z + SPEED * t + 0.3, a = tDir(zt) - Math.PI / 2 + OFF, h = DIST * Math.cos(PITCH * Math.PI / 180);
     const x0 = tX(zt), z0 = zt, dx = Math.sin(a) * h, dz = Math.cos(a) * h, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (h * h)));
     if (Math.hypot(x - x0 - dx * u, z - z0 - dz * u) < 5.5) return true; }
   return false; };
@@ -144,6 +145,19 @@ const BONG = [];
 const BONG_Z0 = ENGINE_Z + 15, BONG_V = 1.9;
 const placeBong = (t) => { for (const b of BONG) { const z = BONG_Z0 - BONG_V * t + b.off; b.h.group.position.set(tX(z) + BONG_SIDE, b.y, z); b.h.group.rotation.y = tDir(z) + Math.PI; } };
 
+// ---- the tunnel the train comes out of (from Taipei, under the mountains): a stone portal in a wooded hill ---------
+{ const PZ = ENGINE_Z + 0.6, yaw = tDir(PZ);
+  const paintHill = (P) => { feltBase(P, '#4f6a4a', 0.12); P.marks('tick', { color: '#3a5038', alpha: 0.5, size: 0.08, angle: 0.4 }); P.layer((g) => { const { box } = P; const q = P2.rng(3); g.fillStyle = C.mossLight; for (let k = 0; k < 30; k++) { g.beginPath(); g.ellipse(box.x0 + box.w * q(), box.y0 + box.h * q(), 0.5, 0.3, 0, 0, 7); g.fill(); } }, C.mossLight, { lip: 0.6 }); P.innerShade('#142018', { alpha: 0.32, blurPx: 8 }); };
+  for (let k = 0; k < 9; k++) { const len = 9, zc = PZ - 7.9 - k * 6, G = new H.THREE.Group();
+    G.add(K.standing(P2.shape.ngon(12, 7.5 + (k % 3) * 0.6), 4.2 - (k % 2) * 0.6, { wall: paintHill, roof: paintHill }, 4900 + k * 5, { roof: 'pyramid', roofH: 3.6 + (k % 2) }));
+    const h = popup(null, null, { node: G, height: 8, x: tX(zc), z: zc, yaw: tDir(zc), level: true }); K.STANDING.push(h); }
+  const W = 8.4, HT = 7.4, ow = 2.0, sy = 3.4, out = [[-W / 2, 0], [-ow, 0], [-ow, sy]];
+  for (let i = 1; i < 16; i++) { const a = Math.PI - Math.PI * i / 16; out.push([Math.cos(a) * ow, sy + Math.sin(a) * 2.1]); }
+  out.push([ow, sy], [ow, 0], [W / 2, 0], [W / 2, HT - 0.6], [W / 4, HT], [-W / 4, HT], [-W / 2, HT - 0.6]);
+  const paintStone = (P) => { const { box } = P; feltBase(P, '#8a8a7c', 0.1); P.layer((g) => { g.fillStyle = '#6e6e62'; for (let y = box.y0; y < box.y1; y += 0.7) for (let x = box.x0 + ((Math.round(y / 0.7)) % 2) * 0.6; x < box.x1; x += 1.2) g.fillRect(x, y, 1.12, 0.05); }, '#6e6e62', { lip: 0.4 }); P.layer((g) => { g.fillStyle = C.moss; const q = P2.rng(8); for (let k = 0; k < 14; k++) { g.beginPath(); g.ellipse(box.x0 + box.w * q(), box.y1 - box.h * q() * 0.4, 0.5, 0.25, 0, 0, 7); g.fill(); } }, C.moss, { lip: 0.8 }); P.innerShade('#1e2018', { alpha: 0.3, blurPx: 7 }); };
+  const G = new H.THREE.Group(); G.add(K.card(out, paintStone, 4990, {}));
+  const h = popup(null, null, { node: G, height: HT, x: tX(PZ), z: PZ + 0.05, yaw, level: true }); K.STANDING.push(h); }
+
 // ---- life: fog drifting low through the trunks, a few falling needles ---------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 31, wind: [0.7, -0.4], box: { w: 30, d: 30, h: 8 } });
 life.mist({ count: 12, size: [5.5, 8.5], y: 0.55, alpha: 0.2, drift: 0.18, color: '#eef2ee' });
@@ -153,10 +167,10 @@ life.mist({ count: 8, size: [7, 10], y: 1.6, alpha: 0.12, drift: 0.12, color: '#
 const trainS = K.motion({ speed: 2.6, accel: 50, start: 0 });
 const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [0.18, -0.1] });
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-const CUTS = [4, 8];
+const CUTS = [3.5, 99];
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) + 2; return { tgt: [tX(z), 2.4, z], azim: tDir(z) - 0.42 + 0.1 * u, pitchDeg: 48 - 3 * u, dist: 70 - 12 * u }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], CUTS[1], t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.36 - 0.1 * u, pitchDeg: 40, dist: 42 }; }
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.36 - 0.1 * u, pitchDeg: 40, dist: 42 }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx, 2.6, sz], azim: signYaw, pitchDeg: 42 - 2 * u, dist: 34 + 4 * u };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };

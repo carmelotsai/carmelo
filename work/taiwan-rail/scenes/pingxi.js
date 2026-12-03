@@ -28,7 +28,7 @@ const C = {
 // the line: almost straight down the street, a gentle bend at each end
 const pX = (z) => 0.1 * z + Math.sin(z * 0.045 + 0.5) * 2.4;
 const pDir = (z) => Math.atan2(pX(z + 0.5) - pX(z - 0.5), 1);
-const ENGINE_Z = -18, LEN = 11, SIGN_Z = 11;                          // the name board stands at z 11                                          // the engine starts up the street; 11 s
+const ENGINE_Z = -18, LEN = 7.5, SIGN_Z = 11;                          // the name board stands at z 11                                          // the engine starts up the street; 11 s
 
 const H = createHarness({
   ground: C.verge, stock: '#f6eee0',
@@ -39,6 +39,7 @@ const H = createHarness({
   roam: true, autoOpen: false, crossTurn: 40,
 });
 const K = createRailKit(H, { x: pX, dir: pDir });
+K.stationSign = () => null;   // the place names are captions now
 const { D, feltBase, tPt, standing, plan, popup } = K;
 let rnd = P2.rng(3301);
 
@@ -199,13 +200,13 @@ const signYaw = pDir(SIGN_Z) - 0.9;
 { const [x, z] = tPt(SIGN_Z, -4.8); K.stationSign('十分', 'Shifen', x, z, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', x, z, signYaw, 4.6 * 1.25, 0.4); }
 
 // ---- the film: 11 s, three shots -------------------------------------------------------------------------------
-const trainS = K.motion({ speed: 3.6, accel: 1.0, start: 1.2 });   // the engine reaches the name board as the stop ends
-const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { working: (tau) => tau > 1.2 });
+const trainS = K.motion({ speed: 3.2, accel: 50, start: 0 });   // the train never stops
+const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, {});
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-const CUTS = [4, 8];
+const CUTS = [3.5, 99];
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = -12; return { tgt: [pX(z), 2.5, z], azim: pDir(z) - 0.55 + 0.12 * u, pitchDeg: 50 - 3 * u, dist: 84 - 10 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], CUTS[1], t), z = ENGINE_Z + trainS(t) + 3; return { tgt: [pX(z), 2.4, z], azim: pDir(z) - 0.3, pitchDeg: 42, dist: 46 - 4 * u, deep: false }; }
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 3; return { tgt: [pX(z), 2.4, z], azim: pDir(z) - 0.3, pitchDeg: 42, dist: 46 - 4 * u, deep: false }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx, 2.6, sz], azim: signYaw, pitchDeg: 42 - 2 * u, dist: 34 + 4 * u, deep: false };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
