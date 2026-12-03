@@ -25,7 +25,7 @@ const AFTER = { ...MOODS.golden, dir: [-0.75, 0.5, 0.42], post: { ...MOODS.golde
 const H = createHarness({
   ground: C.street, stock: '#f4efe4',
   bounds: { x0: -70, x1: 70, z0: -90, z1: 50 },
-  view: { pitch: 40, dist: 60, target: [0, 4, -10] },
+  view: { yaw: 197, pitch: 40, dist: 60, target: [0, 4, -10] },
   moods: { ...MOODS, after: AFTER }, mood: 'after',
   lens: { ao: 1.4, aoRadius: 1.8, aoTint: '#3a2a20', contrast: 1.1, shadowLift: 0.02 },
   roam: true, autoOpen: false, crossTurn: 40,

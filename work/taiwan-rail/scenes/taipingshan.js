@@ -32,7 +32,7 @@ const MIST = { key: '#f8e2b6', ki: 2.3, dir: [-0.6, 0.85, 0.45], fill: '#62857f'
 const H = createHarness({
   ground: C.floor, stock: '#eef0e6',
   bounds: { x0: -60, x1: 60, z0: -80, z1: 36 },
-  view: { pitch: 46, dist: 60, target: [tX(-10), 2, -10] },
+  view: { yaw: -70, pitch: 46, dist: 60, target: [tX(-10), 2, -10] },
   moods: { ...MOODS, mist: MIST }, mood: 'mist',
   lens: { ao: 1.6, aoRadius: 1.8, aoTint: '#24382e', contrast: 1.12, shadowLift: 0.02 },
   roam: true, autoOpen: false, crossTurn: 40,
@@ -116,7 +116,7 @@ for (let gz = -76; gz <= 32; gz += 2.2) for (let gx = -30; gx <= 30; gx += 2.2) 
   const x = gx + (rnd() - 0.5) * 1.8, z = gz + (rnd() - 0.5) * 1.8, d = K.tDist(x, z);
   if (d < 2.7 || d > 22 || rnd() < 0.35 || inLake(x, z, 1.02) || onBong(x, z) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.0) || (inSight(x, z) && d < 5)) continue;
   placed.push([x, z]);
-  stamp(rnd() < 0.75 ? 'fern' : 'rock', x, z, { yaw: (rnd() - 0.5) * 0.7, scale: 0.7 + rnd() * 0.5, sway: 0.4 });
+  stamp(rnd() < 0.75 ? 'fern' : 'rock', x, z, { yaw: -1.1 + (rnd() - 0.5) * 0.7, scale: 0.7 + rnd() * 0.5, sway: 0.4 });
 }
 { const [x, z] = tPt(SIGN_Z, SIGN_SIDE); K.stationSign('太平山', 'Taipingshan', x, z, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', x, z, signYaw, 4.6 * 1.25, 0.4); }
 // 翠峰湖's name board on the near shore, turned to the shot-A camera

@@ -150,7 +150,7 @@ for (let k = 0; k < 34; k++) {                                         // rocks 
 }
 // fishing boats out on the blue, bobbing
 const BOATS = [];
-for (const [z, off, s] of [[-30, 16, 1.0], [-8, 26, 0.85], [14, 19, 1.1], [-50, 30, 0.8]]) { const x = SHORE(z) + off, [pts, paint] = boat(); const h = popup(pts, paint, { x, z, yaw: -1.1 + (rnd() - 0.5) * 0.4, scale: s }); BOATS.push({ h, y: h.group.position.y, ph: rnd() * 6.28 }); }
+for (const [z, off, s] of [[-30, 16, 1.0], [-8, 26, 0.85], [14, 19, 1.1], [-50, 30, 0.8]]) { const x = SHORE(z) + off, [pts, paint] = boat(); const h = popup(pts, paint, { x, z, yaw: -0.3 + (rnd() - 0.5) * 0.4, scale: s }); BOATS.push({ h, y: h.group.position.y, ph: rnd() * 6.28 }); }
 
 // ---- life: gulls over the water, butterflies at the pandanus ---------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 41, wind: [0.9, 0.2], box: { w: 34, d: 30, h: 9 } });

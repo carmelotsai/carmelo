@@ -28,7 +28,7 @@ const SUNRISE = { ...MOODS.golden, dir: [-0.7, 0.55, 0.45], post: { ...MOODS.gol
 const H = createHarness({
   ground: C.floor, stock: '#f6efe2',
   bounds: { x0: -60, x1: 90, z0: -80, z1: 36 },
-  view: { pitch: 46, dist: 60, target: [tX(-10), 2, -10] },
+  view: { yaw: 197, pitch: 46, dist: 60, target: [tX(-10), 2, -10] },
   moods: { ...MOODS, sunrise: SUNRISE }, mood: 'sunrise',
   lens: { ao: 1.5, aoRadius: 1.8, aoTint: '#3a2a20', contrast: 1.1, shadowLift: 0.02 },
   roam: true, autoOpen: false, crossTurn: 40,
@@ -76,13 +76,13 @@ const inSight = (x, z) => { const { x0, z0, x1, z1 } = SIGHT, dx = x1 - x0, dz =
 
 // the far horizon beyond the cloud sea: blue peaks in two layers, the sun disc between them, cloud banks in front
 const SUN = (() => { const [x, z] = [EDGE(-44) + 40, -44]; const pts = []; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; pts.push([Math.cos(a) * 5, 5 + Math.sin(a) * 5]); }
-  const h = popup(pts, (P) => { feltBase(P, C.sun, 0.04); P.layer((g) => { const { box } = P; g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.34, 0, 7); g.fill(); }, '#fff2c8', { lip: 0.4 }); P.glow((g) => { const { box } = P; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.48, 0, 7); g.fill(); }); }, { x, z, yaw: -0.65 });
+  const h = popup(pts, (P) => { feltBase(P, C.sun, 0.04); P.layer((g) => { const { box } = P; g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.34, 0, 7); g.fill(); }, '#fff2c8', { lip: 0.4 }); P.glow((g) => { const { box } = P; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.48, 0, 7); g.fill(); }); }, { x, z, yaw: Math.PI + 0.3 });
   return { h, y0: h.group.position.y }; })();
 for (const [off, z, w, hgt, col, seed] of [[60, -46, 46, 11, C.peak, 3], [58, -6, 50, 10, C.peak, 5], [62, 22, 40, 9, C.peak, 7], [44, -40, 38, 7, C.peakB, 9], [42, -2, 44, 6.5, C.peakB, 11], [46, 26, 34, 6, C.peakB, 13]]) {
-  popup(ridgePts(w, hgt, 22, seed), peaks(col, seed), { x: EDGE(z) + off, z, yaw: -Math.PI / 2 + 0.2, solid: 0 }); }
+  popup(ridgePts(w, hgt, 22, seed), peaks(col, seed), { x: EDGE(z) + off, z, yaw: Math.PI + 0.3, solid: 0 }); }
 const CLOUDS = [];
 for (let k = 0; k < 14; k++) { rnd = P2.rng(900 + k); const z = -74 + k * 7.6 + (rnd() - 0.5) * 4, off = 6 + (k % 3) * 9 + rnd() * 4, w = 9 + rnd() * 7, hh = 1.8 + rnd() * 1.4;
-  const h = popup(cloudPts(w, hh, 900 + k), cloudBank(k % 2 ? C.cloud : C.cloudB), { x: EDGE(z) + off, z, yaw: -Math.PI / 2 + 0.2 + (rnd() - 0.5) * 0.4, solid: 0 });
+  const h = popup(cloudPts(w, hh, 900 + k), cloudBank(k % 2 ? C.cloud : C.cloudB), { x: EDGE(z) + off, z, yaw: Math.PI + 0.3 + (rnd() - 0.5) * 0.4, solid: 0 });
   CLOUDS.push({ h, x0: h.group.position.x, ph: rnd() * 6.28 }); }
 
 // the station: a wooden building with a red-brown roof on the land side, its platform along the line
@@ -137,7 +137,7 @@ for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 40; gx += 3.6) 
   const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, d = K.tDist(x, z);
   if (x > tX(z) - 2 || d < 6.2 || d > 26 || inSight(x, z) || inShotB(x, z) || GIANTS.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 3.5)) continue;
   if (placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.4)) continue;
-  placed.push([x, z]); stamp('conifer', x, z, { yaw: tDir(z) - 1.15 + (rnd() - 0.5) * 0.3, sway: 0.4, scale: 0.9 + rnd() * 0.4 });
+  placed.push([x, z]); stamp('conifer', x, z, { yaw: tDir(z) + Math.PI + 0.4 + (rnd() - 0.5) * 0.3, sway: 0.4, scale: 0.9 + rnd() * 0.4 });
 }
 
 // ---- life: a few birds against the sun, motes in the low light ------------------------------------------------------

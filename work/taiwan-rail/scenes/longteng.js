@@ -25,7 +25,7 @@ const SPRING = { key: '#fff0d6', ki: 3.0, dir: [-0.6, 0.7, 0.42], fill: '#a8bcb0
 const H = createHarness({
   ground: C.grass, stock: '#f2f2e6',
   bounds: { x0: -70, x1: 80, z0: -90, z1: 40 },
-  view: { pitch: 40, dist: 60, target: [0, 3, -10] },
+  view: { yaw: 197, pitch: 40, dist: 60, target: [0, 3, -10] },
   moods: { ...MOODS, spring: SPRING }, mood: 'spring',
   lens: { ao: 1.5, aoRadius: 1.8, aoTint: '#24382a', contrast: 1.1, shadowLift: 0.02 },
   roam: true, autoOpen: false, crossTurn: 40,
@@ -100,12 +100,12 @@ for (let gz = -88; gz <= 38; gz += 4) for (let gx = -66; gx <= 76; gx += 4) {
   const x = gx + (rnd() - 0.5) * 3.4, z = gz + (rnd() - 0.5) * 3.4, d = K.tDist(x, z);
   if (d < 5.5 || inB(x, z) || (Math.abs(x - RUIN_X - 2) < 9 && z > -48 && z < 32) || (x > tX(z) && x < RUIN_X && z > -40 && z < 20 && rnd() < 0.7) || rnd() < 0.3) continue;
   if (placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.6)) continue;
-  placed.push([x, z]); stamp(rnd() < 0.55 ? 'tung' : 'green', x, z, { scale: 0.75 + rnd() * 0.4, sway: 0.4, yaw: tDir(z) - 1.25 + (rnd() - 0.5) * 0.3 });
+  placed.push([x, z]); stamp(rnd() < 0.55 ? 'tung' : 'green', x, z, { scale: 0.75 + rnd() * 0.4, sway: 0.4, yaw: tDir(z) + Math.PI + 0.4 + (rnd() - 0.5) * 0.3 });
 }
 // far hills: layered green ridges beyond the valley
 { const ridge = (w, h, n, seed) => { const r = P2.rng(seed), p = [[w / 2, 0]]; for (let i = 1; i < n; i++) { const t = i / n; p.push([w / 2 - t * w, h * (0.55 + 0.45 * Math.sin(t * Math.PI * (1.4 + r()) + seed)) * (0.75 + 0.25 * r())]); } p.push([-w / 2, 0]); return p; };
   const hill = (col) => (P) => { feltBase(P, col, 0.08); P.layer((g) => { const { box } = P; const q = P2.rng(5); g.fillStyle = C.bloom; for (let k = 0; k < 60; k++) { g.beginPath(); g.arc(box.x0 + box.w * q(), box.y0 + box.h * q() * 0.7, 0.18, 0, 7); g.fill(); } }, C.bloom, { lip: 0.4 }); P.innerShade(P2.shade(col, -0.4), { alpha: 0.22, blurPx: 10 }); };
-  for (const [d, col, hh, seed] of [[64, '#8aa880', 12, 21], [52, '#6f9060', 9, 22]]) for (const z of [-60, -12, 30]) { const h = popup(ridge(54, hh, 12, seed + z), hill(col), { x: d, z, yaw: -Math.PI / 2, res: 0.5 }); } }
+  for (const [d, col, hh, seed] of [[64, '#8aa880', 12, 21], [52, '#6f9060', 9, 22]]) for (const z of [-60, -12, 30]) { const h = popup(ridge(54, hh, 12, seed + z), hill(col), { x: d, z, yaw: Math.PI + 0.3, res: 0.5 }); } }
 
 // ---- life: petals falling, a butterfly or two ----------------------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 4, seed: 44, wind: [0.5, 0.2], box: { w: 34, d: 30, h: 9 } });

@@ -33,7 +33,7 @@ const ENGINE_Z = -18, LEN = 7.5, SIGN_Z = 11;                          // the na
 const H = createHarness({
   ground: C.verge, stock: '#f6eee0',
   bounds: { x0: -60, x1: 60, z0: -90, z1: 40 },
-  view: { pitch: 46, dist: 60, target: [pX(-10), 2, -10] },
+  view: { yaw: 197, pitch: 46, dist: 60, target: [pX(-10), 2, -10] },
   light: { leak: '#8a6a3a' },
   lens: { ao: 1.7, aoRadius: 1.8, aoTint: '#3e3418', exposure: 0.8, contrast: 1.16, shadowLift: 0.01 },
   roam: true, autoOpen: false, crossTurn: 40,
@@ -194,7 +194,7 @@ for (let gz = -86; gz <= 36; gz += 4.2) for (const side of [-1, 1]) for (const o
   if (off === 11 && rnd() < 0.55) stamp('banana', x, z, { sway: 0.6, scale: 0.9 + rnd() * 0.3 });
   else stamp('broadleaf', x, z, { cross: true, sway: 0.6, scale: 0.85 + rnd() * 0.35 });
 }
-for (const [z, side, w] of [[-60, -1, 22], [-40, 1, 20], [-15, -1, 24], [10, 1, 22], [-70, 1, 24]]) { const [x, zz] = tPt(z, side * 34); hills(x, zz, { w, h: 7.5, col: side > 0 ? C.hill : C.hillB, yaw: pDir(z) * 0.5 }); }
+for (const [z, side, w] of [[-60, -1, 22], [-40, 1, 20], [-15, -1, 24], [10, 1, 22], [-70, 1, 24]]) { const [x, zz] = tPt(z, side * 34); hills(x, zz, { w, h: 7.5, col: side > 0 ? C.hill : C.hillB, yaw: pDir(z) + Math.PI + 0.3 }); }
 // the station board at the end of the street, on the camera side, facing the last shot's lens
 const signYaw = pDir(SIGN_Z) - 0.9;
 { const [x, z] = tPt(SIGN_Z, -4.8); K.stationSign('十分', 'Shifen', x, z, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', x, z, signYaw, 4.6 * 1.25, 0.4); }

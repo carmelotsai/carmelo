@@ -25,7 +25,7 @@ const DAY = { key: '#fff0d8', ki: 3.1, dir: [-0.62, 0.72, 0.38], fill: '#b8c8e0'
 const H = createHarness({
   ground: C.gravel, stock: '#f4efe4',
   bounds: { x0: -70, x1: 70, z0: -90, z1: 40 },
-  view: { pitch: 40, dist: 60, target: [0, 3, -10] },
+  view: { yaw: 197, pitch: 40, dist: 60, target: [0, 3, -10] },
   moods: { ...MOODS, day: DAY }, mood: 'day',
   lens: { ao: 1.4, aoRadius: 1.8, aoTint: '#3a3028', contrast: 1.1, shadowLift: 0.02 },
   roam: true, autoOpen: false, crossTurn: 40,
@@ -145,9 +145,9 @@ for (let k = 0; k < 150; k++) {                                         // silve
   rnd = P2.rng(4000 + k);
   const x = -60 + rnd() * 120, z = -80 + rnd() * 104;
   if ((x > -3.5 && x < RX + RW / 2 + 1.5) || onWater(x, z) || (x < 0 && x > -40 && Math.abs(z + 2) < 14)) continue;
-  stamp('grass', x, z, { scale: 0.8 + rnd() * 0.6, sway: 0.7, yaw: (rnd() - 0.5) * 0.6 - 0.4 });
+  stamp('grass', x, z, { scale: 0.8 + rnd() * 0.6, sway: 0.7, yaw: Math.PI + 0.3 + (rnd() - 0.5) * 0.6 });
 }
-for (let x = -64; x <= 64; x += 4.2) { if (x > -5 && x < RX + 5) continue; rnd = P2.rng(5000 + Math.round(x * 10)); stamp('tree', x + (rnd() - 0.5) * 2, BANK_N + 4 + rnd() * 6, { scale: 0.8 + rnd() * 0.3, sway: 0.35, yaw: -0.4 }); }
+for (let x = -64; x <= 64; x += 4.2) { if (x > -5 && x < RX + 5) continue; rnd = P2.rng(5000 + Math.round(x * 10)); stamp('tree', x + (rnd() - 0.5) * 2, BANK_N + 4 + rnd() * 6, { scale: 0.8 + rnd() * 0.3, sway: 0.35, yaw: Math.PI + 0.3 }); }
 // farm sheds on the north bank: small boxes with tin roofs
 { const wall = (col) => (P) => { feltBase(P, col, 0.08); P.innerShade('#2a2418', { alpha: 0.26, blurPx: 6 }); };
   const tin = (P) => { feltBase(P, '#6f8a9a', 0.1); P.marks('stripe', { color: '#4a6070', alpha: 0.4, size: 0.08 }); P.innerShade('#1a2228', { alpha: 0.28, blurPx: 6 }); };
@@ -158,7 +158,7 @@ for (let x = -64; x <= 64; x += 4.2) { if (x > -5 && x < RX + 5) continue; rnd =
 { const ridge = (w, h, n, seed) => { const r = P2.rng(seed), p = [[w / 2, 0]]; for (let i = 1; i < n; i++) { const t = i / n; p.push([w / 2 - t * w, h * (0.4 + 0.6 * Math.abs(Math.sin(t * Math.PI * (2.2 + r()) + seed))) * (0.65 + 0.35 * r())]); } p.push([-w / 2, 0]); return p; };
   const blue = (col) => (P) => { feltBase(P, col, 0.08); P.innerShade(P2.shade(col, -0.4), { alpha: 0.2, blurPx: 10 }); };
   for (const [d, col, hh, seed] of [[66, C.peakB, 16, 11], [58, C.peak, 12, 12]]) for (const z of [-60, -10, 30]) {
-    const h = popup(ridge(56, hh, 14, seed + z), blue(col), { x: d, z, yaw: -Math.PI / 2, res: 0.5 }); K.STANDING.push(h); } }
+    const h = popup(ridge(56, hh, 14, seed + z), blue(col), { x: d, z, yaw: Math.PI + 0.3, res: 0.5 }); K.STANDING.push(h); } }
 
 // ---- life: egrets crossing ---------------------------------------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 4, seed: 22, wind: [0.5, 0.1], box: { w: 40, d: 34, h: 10 } });
