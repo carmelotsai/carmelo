@@ -125,12 +125,13 @@ function giant(z, side, ht, r, seed) {
   K.clearOfTrain(`giant ${seed}`, x, zz, yaw, r * 2, r * 2); GIANTS.push([x, zz, r]);
   return [x, zz];
 }
-const [gx, gz] = giant(-36, 4.8, 24, 1.7, 7001);                      // 阿里山神木
-giant(-22, 5.1, 19, 1.3, 7002);
-giant(-50, 5.0, 21, 1.5, 7003);
-giant(-64, -7.5, 17, 1.2, 7004);
-giant(-74, -8.5, 20, 1.4, 7005);
-K.stationSign('神木', 'Sacred Tree', gx - 2.6, gz + 2.2, { yaw: tDir(-36) + Math.PI + 0.3, scale: 0.6, seed: 9400 });
+// the grove stands ahead of the train on the land side (screen right in the behind views), clear of the sunrise on the left
+const GZ = 24, [gx, gz] = giant(GZ, -5.4, 24, 1.7, 7001);             // 阿里山神木
+giant(16, -5.8, 19, 1.3, 7002);
+giant(31, -6.0, 21, 1.5, 7003);
+giant(38, -5.2, 17, 1.2, 7004);
+giant(45, -5.8, 20, 1.4, 7005);
+K.stationSign('神木', 'Sacred Tree', gx + 1.0, gz - 3.4, { yaw: tDir(GZ) + Math.PI + 0.3, scale: 0.8, seed: 9400 });
 // the cypress forest on the land side, thinning near the line; a few on the ridge lip
 const SPEED = 2.8, OFF = 0.3, DIST = 40, PITCH = 38;
 const inShotB = (x, z) => {   // the side-truck camera's sightline to the train (shot B, 4-8 s): nothing tall in it
@@ -154,12 +155,12 @@ life.flock({ size: 5, every: 6, height: 10, colors: ['#3a3040', '#4a3a44'] });
 
 // ---- the film: 11 s, three shots, ending on the board and the sunrise ---------------------------------------------------
 const trainS = TS;
-const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [-1.1, -0.2] });
+const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [1.1, -0.2] });   // toward the cloud sea, off the boards and the grove
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 const CUTS = [3.5, 99];
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; const zf = z + 10; return { tgt: [tX(zf) - 1.5, 5.0, zf + 9], azim: tDir(zf) + Math.PI + 0.3 - 0.08 * u, pitchDeg: 20 - 2 * u, dist: 58 - 6 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; const zf = z + 3; return { tgt: [tX(zf) + 1, 3.4, zf + 2], azim: tDir(zf) + Math.PI + 0.28 - 0.06 * u, pitchDeg: 22, dist: 42, deep: true }; }
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; const zf = z + 3; return { tgt: [tX(zf) - 1.2, 3.8, zf + 3], azim: tDir(zf) + Math.PI - 0.12 - 0.06 * u, pitchDeg: 22, dist: 42, deep: true }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx + 2.5, 3.4, sz - 2.5], azim: signYaw, pitchDeg: 24 - 4 * u, dist: 36 + 6 * u, deep: true };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
