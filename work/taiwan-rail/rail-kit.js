@@ -291,6 +291,13 @@ export function createRailKit(H, { x: tX, dir: tDir, colors = {} }) {
   }
 
   // ---- clearance: a long straight piece beside the curving line must clear the train along its whole length ------
+  // a stop's reveal: everything but the train (and pieces in STANDING) lies flat at the start, then rises in a wave
+  // rolling down the line from z0 to z1, so the world pops up around the running train
+  function popWave({ z0, z1, start = 0.15, dur = 2.6 } = {}) {
+    const keep = new Set([...TRAIN.map((p) => p.h), ...STANDING]);
+    H.cue(0.0, () => H.hinges.forEach((h) => h.reset(keep.has(h) ? 1 : 0)));
+    H.cue(start, () => { for (const h of H.hinges) if (!keep.has(h)) { const u = Math.min(1, Math.max(0, (h.z - z0) / (z1 - z0))); H.fold(h, true, u * dur + Math.abs(h.jit || 0) * 3); } });
+  }
   const TRAIN_HALF = 1.6;
   function clearOfTrain(name, x, z, yaw, w, d, extra = 0.3) {
     let worst = Infinity;
@@ -304,5 +311,5 @@ export function createRailKit(H, { x: tX, dir: tDir, colors = {} }) {
   const tDist = (x, z) => { let d = 1e9; for (let s2 = -8; s2 <= 8; s2 += 0.25) d = Math.min(d, Math.hypot(x - tX(z + s2), s2)); return d; };
 
   return { C, D, PX, popup, feltBase, tPt, card, standing, lying, plan, disc, rivets, paintIron, engine, coach,
-    broadleaf, conifer, TRAIN, STANDING, placeOnLine, placeTrain, train, motion, makeSteam, stationSign, clearOfTrain, tDist, TRAIN_HALF };
+    broadleaf, conifer, TRAIN, STANDING, placeOnLine, placeTrain, train, motion, makeSteam, stationSign, clearOfTrain, tDist, TRAIN_HALF, popWave };
 }

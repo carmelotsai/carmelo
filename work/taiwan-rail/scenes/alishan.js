@@ -96,8 +96,30 @@ for (let k = 0; k < 14; k++) { rnd = P2.rng(900 + k); const z = -74 + k * 7.6 + 
   K.clearOfTrain('station', sx, sz, yaw, 7.2, 4.4);
   const [bx, bz] = tPt(SIGN_Z, -4.8); K.stationSign('阿里山', 'Alishan', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4);
 }
-// the sacred tree, on the land side past the station, seen in the side-truck shot
-{ const [x, z] = tPt(-30, -8), [pts, paint] = sacredTree(); popup(pts, paint, { x, z, yaw: tDir(-30), cross: true, solid: 2 }); K.clearOfTrain('sacred tree', x, z, tDir(-30), 4, 4); }
+// the giant red cypresses (神木): bark-ribbed trunks far taller than the train, crowns of dark clumps high above,
+// standing on the ridge lip between the line and the cloud sea; the greatest one with its name board at its foot
+const bark = (P) => { const { box } = P; feltBase(P, C.trunk, 0.12); P.marks('stripe', { color: P2.shade(C.trunk, -0.35), alpha: 0.5, size: 0.07, angle: Math.PI / 2 });
+  P.layer((g) => { g.fillStyle = P2.rgba('#6f8a4e', 0.8); for (let k = 0; k < 10; k++) { g.beginPath(); g.ellipse(box.x0 + box.w * (k / 10 + 0.05), box.y0 + box.h * 0.04, box.w * 0.05, box.h * 0.03, 0, 0, 7); g.fill(); } }, '#6f8a4e', { lip: 0.6 });
+  P.innerShade('#2a1a10', { alpha: 0.34, blurPx: 8 }); };
+const crown = (col) => (P) => { const { box } = P; feltBase(P, col, 0.12); P.layer((g) => { g.fillStyle = P2.shade(col, 0.16); for (let q = 0; q < 9; q++) { g.beginPath(); g.arc(box.x0 + box.w * (0.1 + q * 0.1), box.y0 + box.h * (0.45 + 0.3 * Math.sin(q * 1.9)), box.h * 0.16, 0, 7); g.fill(); } }, P2.shade(col, 0.16), { lip: 0.9, rim: 0.6 }); P.marks('tick', { color: P2.shade(col, -0.3), alpha: 0.4, size: 0.04 }); P.innerShade(P2.shade(col, -0.6), { alpha: 0.32, blurPx: 9 }); };
+const GIANTS = [];
+function giant(z, side, ht, r, seed) {
+  const [x, zz] = tPt(z, side), yaw = tDir(z);
+  popup(null, null, { node: prismFold(P2.shape.ngon(12, r), { h: ht, roof: 'flat', paper: H.paper, seed, center: true, paints: { wall: bark, roof: bark }, print: { pxPerUnit: 30 } }), height: ht, x, z: zz, yaw: seed, solid: r });
+  const rr = P2.rng(seed);
+  for (let k = 0; k < 7; k++) {                                       // the crown: clumps on stubby limbs around the top of the trunk, one capping it
+    const top = k === 6, w = r * (top ? 6 : 4.2 + rr() * 2.2), hh = w * (top ? 0.6 : 0.5), a = k * 1.9 + rr(), y = top ? ht - hh * 0.35 : ht * (0.58 + k * 0.065), o = top ? 0 : r * 1.1;
+    const h = popup(P2.shape.mound(rr, { w, h: hh, lobes: 7, depth: 0.45 }), crown(k % 2 ? '#4e6a4a' : '#5c7a50'), { x: x + Math.cos(a) * o, z: zz + Math.sin(a) * o, yaw: a, cross: true, solid: 0 });
+    h.group.position.y += y; }
+  K.clearOfTrain(`giant ${seed}`, x, zz, yaw, r * 2, r * 2); GIANTS.push([x, zz, r]);
+  return [x, zz];
+}
+const [gx, gz] = giant(-36, 4.8, 24, 1.7, 7001);                      // 阿里山神木
+giant(-22, 5.1, 19, 1.3, 7002);
+giant(-50, 5.0, 21, 1.5, 7003);
+giant(-28, -7.5, 17, 1.2, 7004);
+giant(-44, -8.5, 20, 1.4, 7005);
+K.stationSign('神木', 'Sacred Tree', gx - 2.6, gz + 2.2, { yaw: tDir(-36) - 1.3, scale: 0.6, seed: 9400 });
 // the cypress forest on the land side, thinning near the line; a few on the ridge lip
 const SPEED = 2.8, OFF = 0.3, DIST = 40, PITCH = 38;
 const inShotB = (x, z) => {   // the side-truck camera's sightline to the train (shot B, 4-8 s): nothing tall in it
@@ -110,7 +132,7 @@ const cellSeed = (gx, gz, salt) => (Math.imul(Math.round(gx * 10), 73856093) ^ M
 for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 40; gx += 3.6) {
   rnd = P2.rng(cellSeed(gx, gz, 23));
   const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, d = K.tDist(x, z);
-  if (x > tX(z) - 2 || d < 6.2 || d > 26 || inSight(x, z) || inShotB(x, z) || Math.hypot(...((p) => [x - p[0], z - p[1]])(tPt(-30, -8))) < 5) continue;
+  if (x > tX(z) - 2 || d < 6.2 || d > 26 || inSight(x, z) || inShotB(x, z) || GIANTS.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 3.5)) continue;
   if (placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.4)) continue;
   placed.push([x, z]); stamp('conifer', x, z, { cross: true, sway: 0.4, scale: 0.9 + rnd() * 0.4 });
 }
@@ -118,7 +140,6 @@ for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 40; gx += 3.6) 
 // ---- life: a few birds against the sun, motes in the low light ------------------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 61, wind: [0.4, 0.1], box: { w: 34, d: 30, h: 9 } });
 life.flock({ size: 5, every: 6, height: 10, colors: ['#3a3040', '#4a3a44'] });
-life.motes({ count: 30, colors: ['#fff0c8'], near: 3 });
 
 // ---- the film: 11 s, three shots, ending on the board and the sunrise ---------------------------------------------------
 const trainS = K.motion({ speed: 2.8, accel: 50, start: 0 });
@@ -148,6 +169,6 @@ H.setCameraController((t, dt, ctx) => {
 life.reset(H.target);
 H.onStep((t, dt) => life.update(dt, H.target));
 H.onRestart(() => { life.reset(H.target); K.placeTrain(0); });
-H.cue(0.0, () => H.hinges.forEach((h) => h.reset(1)));
+K.popWave({ z0: ENGINE_Z - 14, z1: SIGN_Z + 24 });
 
 H.start();

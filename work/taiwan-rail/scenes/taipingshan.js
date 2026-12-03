@@ -12,7 +12,7 @@
 // LIGHT    the skill's mist preset: soft warm key, teal fill and shadow (#44685c), a far grey-green haze.
 // FORMAT   1080x1920, 11 s; segment 2 of 4.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
-import { prismFold } from 'papercraft/lib/paperkit-3d.js';
+import { prismFold, boxFold } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { createHarness, MOODS } from '../harness.js';
 import { createRailKit } from '../rail-kit.js';
@@ -22,6 +22,10 @@ const C = { floor: '#6f7d5e', moss: '#6e8a4e', mossLight: '#86a060', earth: '#8a
 const tX = (z) => -2 + z * 0.18 + Math.sin(z * 0.09) * 3.0 + Math.sin(z * 0.05 + 1) * 2.0;
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
 const ENGINE_Z = -20, LEN = 11, SIGN_Z = 8;
+const LAKE = { x: tX(-30) + 11.5, z: -30, rx: 7, rz: 5 };            // 翠峰湖 Cuifeng Lake, behind the oncoming train in shot A
+const inLake = (x, z, m = 1.45) => ((x - LAKE.x) / (LAKE.rx * m)) ** 2 + ((z - LAKE.z) / (LAKE.rz * m)) ** 2 < 1;
+const BONG_SIDE = 4.3;                                                 // the 蹦蹦車's narrow line beside the main one
+const onBong = (x, z) => { const o = x - tX(z); return o > BONG_SIDE - 1.7 && o < BONG_SIDE + 1.7; };
 
 const MIST = { key: '#f8e2b6', ki: 2.3, dir: [-0.6, 0.85, 0.45], fill: '#62857f', fi: 1.1, sky: '#c9d6d0', skyG: '#4e6058', si: 0.75, leak: '#44685c',
   post: { exposure: 0.92, tint: [1.0, 1.0, 1.0], saturation: 0.86, haze: '#a9b8b0', hazeStart: 14, hazeEnd: 62, hazeAmount: 0.55, vignette: 0.08, vignetteColor: '#1c2a24' } };
@@ -41,6 +45,16 @@ let rnd = P2.rng(4411);
 H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn, band, ribbon, drifts }) => {
   washes([C.floor, C.moss, '#7a8866', C.floor, '#66765a']);
   torn(band(tX, () => 1.9), P2.rgba(C.earth, 0.75), 'rgba(220,226,210,0.35)');       // the old trackbed, worn earth
+  { const pts = []; for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; pts.push([LAKE.x + Math.cos(a) * LAKE.rx * (1 + 0.08 * Math.sin(a * 3)), LAKE.z + Math.sin(a) * LAKE.rz * (1 + 0.06 * Math.cos(a * 5))]); }
+    torn(pts, '#4f8a86', 'rgba(220,232,226,0.6)');
+    const inner = pts.map(([x, z]) => [LAKE.x + (x - LAKE.x) * 0.7, LAKE.z + (z - LAKE.z) * 0.7]); torn(inner, '#5f9c96', 'rgba(0,0,0,0)');
+    for (let k = 0; k < 26; k++) { const x = LAKE.x - LAKE.rx * 0.8 + gr() * LAKE.rx * 1.6, z = LAKE.z - LAKE.rz * 0.6 + gr() * LAKE.rz * 1.2;     // still-water glints and the far shore's cypress reflected
+      if (((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2 > 0.7) continue;
+      if (k % 3) { g.strokeStyle = P2.rgba('#e6f0ea', 0.55); g.lineWidth = 0.08 * ppu; g.beginPath(); g.moveTo(X(x) - 0.6 * ppu, Z(z)); g.lineTo(X(x) + 0.6 * ppu, Z(z)); g.stroke(); }
+      else { g.fillStyle = P2.rgba('#2f5a50', 0.45); g.beginPath(); g.moveTo(X(x), Z(z)); g.lineTo(X(x) - 0.5 * ppu, Z(z) - 1.6 * ppu); g.lineTo(X(x) + 0.5 * ppu, Z(z) - 1.6 * ppu); g.closePath(); g.fill(); } } }
+  torn(band((z) => tX(z) + BONG_SIDE, () => 1.1), P2.rgba(C.earth, 0.7), 'rgba(220,226,210,0.3)');
+  for (let z = -80; z < 36; z += 0.7) { g.fillStyle = P2.rgba(C.sleeper, 0.8); g.fillRect(X(tX(z) + BONG_SIDE) - 0.6 * ppu, Z(z) - 0.1 * ppu, 1.2 * ppu, 0.2 * ppu); }
+  for (const q of [-1, 1]) ribbon((z) => tX(z) + BONG_SIDE + q * 0.36, 0.09, P2.rgba(C.rust, 0.9), undefined, undefined, 0.02);
   for (let z = -80; z < 36; z += 1.0) {
     const a = tDir(z); g.save(); g.translate(X(tX(z)), Z(z)); g.rotate(-a);
     g.fillStyle = P2.rgba(C.sleeper, 0.85); g.fillRect(-1.15 * ppu, -0.2 * ppu, 2.3 * ppu, 0.4 * ppu);
@@ -85,7 +99,7 @@ const cellSeed = (gx, gz, salt) => (Math.imul(Math.round(gx * 10), 73856093) ^ M
 for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 56; gx += 3.6) {          // tall cypress, close and dense
   rnd = P2.rng(cellSeed(gx, gz, 11));
   const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, d = K.tDist(x, z);
-  if (d < 6.2 || d > 34 || inSight(x, z) || inShotB(x, z) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.8)) continue;
+  if (d < 6.2 || d > 34 || inSight(x, z) || inShotB(x, z) || inLake(x, z) || onBong(x, z) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.8)) continue;
   placed.push([x, z]);
   if (rnd() < 0.78) stamp('cypress', x, z, { cross: true, sway: 0.3, scale: 1.15 + rnd() * 0.45 });
   else stamp('treeFern', x, z, { sway: 0.5, scale: 1.0 + rnd() * 0.3 });
@@ -93,23 +107,47 @@ for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 56; gx += 3.6) 
 for (let k = 0; k < 7; k++) {                                          // the great old stumps, the forest's logging past
   rnd = P2.rng(900 + k);
   const z = -60 + k * 13 + (rnd() - 0.5) * 4, side = k % 2 ? 1 : -1, [x, zz] = tPt(z, side * (6 + rnd() * 4));
-  if (inSight(x, zz)) continue;
+  if (inSight(x, zz) || inLake(x, zz) || onBong(x, zz)) continue;
   stump(x, zz, 1.4 + rnd() * 0.8, 1.2 + rnd() * 0.8, 4400 + k); placed.push([x, zz]);
 }
 for (let gz = -76; gz <= 32; gz += 2.2) for (let gx = -30; gx <= 30; gx += 2.2) {          // ferns and mossy rocks underfoot
   rnd = P2.rng(cellSeed(gx, gz, 53));
   const x = gx + (rnd() - 0.5) * 1.8, z = gz + (rnd() - 0.5) * 1.8, d = K.tDist(x, z);
-  if (d < 2.7 || d > 22 || rnd() < 0.35 || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.0) || (inSight(x, z) && d < 5)) continue;
+  if (d < 2.7 || d > 22 || rnd() < 0.35 || inLake(x, z, 1.02) || onBong(x, z) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.0) || (inSight(x, z) && d < 5)) continue;
   placed.push([x, z]);
   stamp(rnd() < 0.75 ? 'fern' : 'rock', x, z, { yaw: (rnd() - 0.5) * 0.7, scale: 0.7 + rnd() * 0.5, sway: 0.4 });
 }
 { const [x, z] = tPt(SIGN_Z, SIGN_SIDE); K.stationSign('太平山', 'Taipingshan', x, z, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', x, z, signYaw, 4.6 * 1.25, 0.4); }
+// 翠峰湖's name board on the near shore, turned to the shot-A camera
+{ const x = LAKE.x - LAKE.rx * 0.2, z = LAKE.z + LAKE.rz + 0.8; K.stationSign('翠峰湖', 'Cuifeng Lake', x, z, { yaw: tDir(-18) - 0.42, scale: 0.8, seed: 9300 }); }
+// 太平山莊, the mountain lodge: a long wooden house with a green roof, the backdrop of the station board
+{ const [bx, bz] = tPt(SIGN_Z, -1.8), x = bx - Math.sin(signYaw) * 12, z = bz - Math.cos(signYaw) * 12, yaw = tDir(z);
+  const paintLodge = (P) => { const { box } = P; feltBase(P, '#c9b48e', 0.08); P.layer((g) => { g.fillStyle = '#7a5a3a'; for (let k = 0; k < 5; k++) D.rect(g, box.x0 + box.w * (0.08 + k * 0.18), box.y0 + box.h * 0.35, box.w * 0.1, box.h * 0.32, box.w * 0.01); g.fillStyle = '#ffd890'; for (let k = 0; k < 5; k++) D.rect(g, box.x0 + box.w * (0.095 + k * 0.18), box.y0 + box.h * 0.38, box.w * 0.07, box.h * 0.26, box.w * 0.01); }, '#7a5a3a', { lip: 0.8 }); P.marks('stripe', { color: '#8a7050', alpha: 0.25, size: 0.06 }); P.innerShade('#2a2a1e', { alpha: 0.26, blurPx: 8 }); };
+  const paintGreenRoof = (P) => { feltBase(P, '#4f7a5a', 0.1); P.marks('stripe', { color: '#2f5040', alpha: 0.4, size: 0.1 }); P.innerShade('#142018', { alpha: 0.3, blurPx: 7 }); };
+  popup(null, null, { node: boxFold({ w: 9, d: 4, wallH: 2.8, roofH: 1.6, overhang: 0.4, paper: H.paper, seed: 4650, paints: { front: paintLodge, gable: paintLodge, roof: paintGreenRoof }, print: { pxPerUnit: 40 } }), height: 4.4, x, z, yaw, solid: 4 });
+  K.clearOfTrain('lodge', x, z, yaw, 9.8, 4.8); }
+// the 蹦蹦車 (the little "bong-bong" train): a yellow cab and two open green cars on their own narrow line
+const BONG = [];
+{ const green = (P) => { feltBase(P, '#3f7a4e', 0.1); P.layer((g) => { const { box } = P; g.fillStyle = '#e8c84a'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.75, box.w + 2, box.h * 0.1); }, '#e8c84a', { lip: 0.6 }); P.innerShade('#142018', { alpha: 0.28, blurPx: 6 }); };
+  const yellow = (P) => { feltBase(P, '#e2b83e', 0.1); P.layer((g) => { const { box } = P; g.fillStyle = '#3a4a50'; g.fillRect(box.x0 + box.w * 0.15, box.y0 + box.h * 0.45, box.w * 0.7, box.h * 0.3); }, '#3a4a50', { lip: 0.6 }); P.innerShade('#3a2a10', { alpha: 0.28, blurPx: 6 }); };
+  const dark = (P) => { feltBase(P, '#3a3a34', 0.08); P.innerShade('#101010', { alpha: 0.3, blurPx: 5 }); };
+  const cream = (P) => { feltBase(P, '#efe6d0', 0.06); P.innerShade('#4a4030', { alpha: 0.24, blurPx: 6 }); };
+  const wheel = (P) => { feltBase(P, '#2e2c28', 0.08); };
+  const car = (k, cab) => { const G = new H.THREE.Group();
+    G.add(K.standing(K.plan(1.2, 2.3), cab ? 1.5 : 0.75, { wall: cab ? yellow : green, roof: dark }, 4700 + k * 11, { y: 0.32 }));
+    if (!cab) for (const [px, pz] of [[-0.55, -1.05], [0.55, -1.05], [-0.55, 1.05], [0.55, 1.05]]) G.add(K.standing(K.plan(0.09, 0.09), 1.05, { wall: dark, roof: dark }, 4720 + k, { x: px, z: pz, y: 1.07 }));
+    G.add(K.standing(K.plan(1.45, 2.6), 0.12, { wall: cream, roof: cream }, 4740 + k * 3, { y: cab ? 1.82 : 2.1 }));
+    for (const [px, pz] of [[-0.62, -0.7], [0.62, -0.7], [-0.62, 0.7], [0.62, 0.7]]) G.add(K.card(K.disc(0.2), wheel, 4760 + k, { x: px, y: 0.02, z: pz, ry: Math.PI / 2 }));
+    return G; };
+  for (let k = 0; k < 3; k++) { const z = 0, [x] = tPt(z, BONG_SIDE), h = popup(null, null, { node: car(k, k === 0), height: 2.4, x, z, yaw: 0, level: true });
+    BONG.push({ h, y: h.group.position.y, off: k * 2.9 }); K.STANDING.push(h); } }
+const BONG_Z0 = ENGINE_Z + 15, BONG_V = 1.9;
+const placeBong = (t) => { for (const b of BONG) { const z = BONG_Z0 - BONG_V * t + b.off; b.h.group.position.set(tX(z) + BONG_SIDE, b.y, z); b.h.group.rotation.y = tDir(z) + Math.PI; } };
 
 // ---- life: fog drifting low through the trunks, a few falling needles ---------------------------------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 31, wind: [0.7, -0.4], box: { w: 30, d: 30, h: 8 } });
 life.mist({ count: 12, size: [5.5, 8.5], y: 0.55, alpha: 0.2, drift: 0.18, color: '#eef2ee' });
 life.mist({ count: 8, size: [7, 10], y: 1.6, alpha: 0.12, drift: 0.12, color: '#f2f5f2' });
-life.fallers({ count: 14, colors: ['#8a7a4a', '#6e8a4e'], cut: 'leaf', size: [0.12, 0.18] });
 
 // ---- the film: 11 s, three shots, the train already running -------------------------------------------------------
 const trainS = K.motion({ speed: 2.6, accel: 50, start: 0 });
@@ -125,7 +163,7 @@ const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCa
 const check = checkContinuity(cam, { duration: LEN, fps: 30, cuts: CUTS });
 if (!check.ok) console.warn('papercraft: the camera path jumps', check.issues);
 H.setCameraController((t, dt, ctx) => {
-  K.placeTrain(trainS(t));
+  K.placeTrain(trainS(t)); placeBong(t);
   const c = cam(t);
   ctx.target.set(...c.tgt); ctx.camera.position.set(...c.pos); ctx.camera.lookAt(ctx.target);
   ctx.setFocus(...c.tgt); ctx.fitShadow(ctx.lights, ctx.target);
@@ -135,6 +173,6 @@ life.reset(H.target);
 H.onStep((t, dt) => life.update(dt, H.target));
 H.onRestart(() => { life.reset(H.target); K.placeTrain(0); });
 // the journey goes on: this stop opens standing, everything at rest open from the first frame
-H.cue(0.0, () => H.hinges.forEach((h) => h.reset(1)));
+K.popWave({ z0: ENGINE_Z - 14, z1: SIGN_Z + 24 });
 
 H.start();

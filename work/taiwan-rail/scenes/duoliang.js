@@ -21,8 +21,9 @@ import { polarCameraPos, checkContinuity } from 'papercraft/lib/paper-motion.js'
 const C = { deep: '#2f6f9a', mid: '#3f8fb8', shallow: '#6fc0c8', foam: '#f4f1e8', sand: '#e3d6b4', rock: '#8a8478', slope: '#5f8a4a', slopeB: '#77a05a', palm: '#6f9a52', trunk: '#8a6a48', white: '#f1ede2', roofBlue: '#3f6f9a', ballast: '#c4bcab' };
 const tX = (z) => -2 + z * 0.22 + Math.sin(z * 0.06 + 0.4) * 3.2;
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
-const SHORE = (z) => tX(z) + 6.0 + Math.sin(z * 0.21) * 0.8 + Math.sin(z * 0.53 + 1) * 0.4;   // the shoreline, on the line's +x side
+const SHORE = (z) => tX(z) + 6.8 + Math.sin(z * 0.21) * 0.8 + Math.sin(z * 0.53 + 1) * 0.4;   // the shoreline, on the line's +x side
 const ENGINE_Z = -22, LEN = 11, SIGN_Z = 6;
+const ROAD_SIDE = 3.4;
 
 const H = createHarness({
   ground: C.slope, stock: '#f6f2e8',
@@ -39,12 +40,17 @@ let rnd = P2.rng(5511);
 // ---- the printed ground: the green slope, the ballast shelf, the rocky shore and the sea in bands ----------------
 H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn, band, ribbon, drifts }) => {
   washes([C.slope, C.slopeB, '#6a9450', C.slope, '#86a866']);
+  // 金針花 (orange daylilies) in rows up the slope, like the fields of 太麻里金針山
+  for (let k = 0; k < 9000; k++) { const z = -78 + gr() * 112, o = 6 + gr() * 17, x = tX(z) - o; if (Math.sin(o * 2.2) < -0.2) continue;
+    g.fillStyle = P2.rgba(gr() < 0.75 ? '#f08a24' : '#f6b03a', 0.85); g.beginPath(); g.ellipse(X(x), Z(z), (0.16 + gr() * 0.12) * ppu, (0.12 + gr() * 0.08) * ppu, gr() * 3, 0, 7); g.fill(); }
   torn(band(tX, () => 2.4), C.ballast, 'rgba(248,244,234,0.5)');
   const sea = (off, col, fringe) => { const pts = []; for (let z = -80; z <= 36; z += 1) pts.push([SHORE(z) + off, z]); pts.push([80, 36], [80, -80]); torn(pts, col, fringe); };
   sea(-1.0, C.sand, 'rgba(250,246,236,0.6)');                         // the beach and rock shelf
   sea(0.0, C.shallow, 'rgba(244,241,232,0.7)');                       // turquoise over the rocks
   sea(4.0, C.mid, 'rgba(0,0,0,0)');                                   // the sea
   sea(14.0, C.deep, 'rgba(0,0,0,0)');                                 // the deep Pacific
+  torn(band((z) => tX(z) + ROAD_SIDE, () => 1.5), '#6e6c68', 'rgba(220,216,206,0.5)');   // 台9線, the coast road
+  for (let z = -80; z < 36; z += 1.4) { g.fillStyle = P2.rgba('#f2ead6', 0.85); g.fillRect(X(tX(z) + ROAD_SIDE) - 0.05 * ppu, Z(z) - 0.35 * ppu, 0.1 * ppu, 0.7 * ppu); }
   for (let k = 0; k < 420; k++) {                                     // foam and wave crests, parallel to the shore, thinning out to sea
     const z = -80 + gr() * 116, o = Math.pow(gr(), 1.7) * 40, x = SHORE(z) + 0.3 + o, l = (0.8 + gr() * 1.8) * ppu;
     g.strokeStyle = P2.rgba(C.foam, o < 2 ? 0.85 : 0.5); g.lineWidth = (o < 2 ? 0.18 : 0.11) * ppu;
@@ -91,6 +97,32 @@ const inSight = (x, z) => { const { x0, z0, x1, z1 } = SIGHT, dx = x1 - x0, dz =
   K.clearOfTrain('station', sx, sz, yaw, 6.1, 4.1);
   const [bx, bz] = tPt(SIGN_Z, -4.8); K.stationSign('多良', 'Duoliang', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4);
 }
+// 排灣族 (Paiwan) carved slate pillars flanking the board: an ancestor figure over the diamond chain of the hundred-pace snake
+const totem = (k) => [P2.fromDrawing((g) => { D.rect(g, -0.55, 0, 1.1, 3.4, 0.08); D.ell(g, 0, 3.45, 0.62, 0.42); }, { w: 1.4, h: 4, name: 'totem' }),
+  (P) => { const { box } = P, cx = box.x0 + box.w / 2, u = box.h / 3.9; feltBase(P, '#7c7a72', 0.1); P.marks('hatch', { color: '#5a5850', alpha: 0.3, size: 0.04 });
+    P.layer((g) => { g.fillStyle = '#3a3630'; g.beginPath(); g.arc(cx, box.y0 + u * 3.25, u * 0.38, 0, 7); g.fill(); g.fillRect(cx - u * 0.16, box.y0 + u * 1.9, u * 0.32, u * 1.0); g.fillRect(cx - u * 0.45, box.y0 + u * 2.5, u * 0.9, u * 0.14); g.fillRect(cx - u * 0.45, box.y0 + u * 2.1, u * 0.12, u * 0.4); g.fillRect(cx + u * 0.33, box.y0 + u * 2.1, u * 0.12, u * 0.4); }, '#3a3630', { lip: 0.7 });
+    P.layer((g) => { g.fillStyle = '#f2e6c8'; g.beginPath(); g.arc(cx - u * 0.14, box.y0 + u * 3.3, u * 0.07, 0, 7); g.arc(cx + u * 0.14, box.y0 + u * 3.3, u * 0.07, 0, 7); g.fill(); }, '#f2e6c8', { lip: 0.4 });
+    P.layer((g) => { for (let i = 0; i < 4; i++) { const y = box.y0 + u * (0.3 + i * 0.4); g.fillStyle = i % 2 ? '#c8452e' : '#2a2620'; g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + u * 0.4, y + u * 0.2); g.lineTo(cx, y + u * 0.4); g.lineTo(cx - u * 0.4, y + u * 0.2); g.closePath(); g.fill(); g.fillStyle = '#e8c84a'; g.beginPath(); g.arc(cx, y + u * 0.2, u * 0.06, 0, 7); g.fill(); } }, '#c8452e', { lip: 0.6 });
+    P.innerShade('#22201c', { alpha: 0.3, blurPx: 6 }); }];
+for (const [dz, k] of [[-4.3, 0], [4.3, 1]]) { const [x, z] = tPt(SIGN_Z + dz, -5.2), [pts, paint] = totem(k); popup(pts, paint, { x, z, yaw: signYaw, scale: 1.7 }); K.clearOfTrain(`totem ${k}`, x, z, signYaw, 2.4, 0.4); }
+// a Paiwan slate house (石板屋): low stone walls, a grey slate roof, carved boards by the door
+{ const [x, z] = tPt(-14, -9.5), yaw = tDir(-14);
+  const slateWall = (P) => { const { box } = P; feltBase(P, '#8a877e', 0.1); P.draw((g) => { g.strokeStyle = P2.rgba('#5a574e', 0.6); g.lineWidth = Math.max(1.4 * P.px, box.h * 0.02); for (let r = 0; r < 6; r++) { const y = box.y0 + box.h * (r + 0.5) / 6; g.beginPath(); g.moveTo(box.x0, y); g.lineTo(box.x1, y); g.stroke(); } }); P.layer((g) => { g.fillStyle = '#2a2620'; D.rect(g, box.x0 + box.w * 0.42, box.y0, box.w * 0.16, box.h * 0.75, box.w * 0.02); g.fillStyle = '#c8452e'; g.fillRect(box.x0 + box.w * 0.34, box.y0, box.w * 0.05, box.h * 0.8); g.fillRect(box.x0 + box.w * 0.61, box.y0, box.w * 0.05, box.h * 0.8); }, '#2a2620', { lip: 0.7 }); P.innerShade('#22201c', { alpha: 0.28, blurPx: 7 }); };
+  const slateRoof = (P) => { feltBase(P, '#5e5c58', 0.1); P.marks('stripe', { color: '#3e3c38', alpha: 0.45, size: 0.07 }); P.innerShade('#141414', { alpha: 0.3, blurPx: 6 }); };
+  popup(null, null, { node: boxFold({ w: 5.2, d: 3.6, wallH: 1.6, roofH: 0.9, overhang: 0.3, paper: H.paper, seed: 5700, paints: { front: slateWall, gable: slateWall, roof: slateRoof }, print: { pxPerUnit: 40 } }), height: 2.6, x, z, yaw, solid: 2.6 });
+  K.clearOfTrain('slate house', x, z, yaw, 5.8, 4.2); }
+// cars on the coast road, running the other way
+const CARS = [];
+{ const body = (col) => (P) => { feltBase(P, col, 0.1); P.innerShade('#141414', { alpha: 0.26, blurPx: 5 }); };
+  const glass = (P) => { const { box } = P; feltBase(P, '#f2eee4', 0.06); P.layer((g) => { g.fillStyle = '#4a5a68'; g.fillRect(box.x0 + box.w * 0.1, box.y0 + box.h * 0.2, box.w * 0.8, box.h * 0.6); }, '#4a5a68', { lip: 0.5 }); };
+  const tyre = (P) => feltBase(P, '#2a2826', 0.06);
+  const mk = (col, k, bus) => { const G = new H.THREE.Group(), L = bus ? 3.4 : 1.9;
+    G.add(K.standing(K.plan(1.0, L), bus ? 1.3 : 0.5, { wall: body(col), roof: body(col) }, 5800 + k * 7, { y: 0.18 }));
+    if (!bus) G.add(K.standing(K.plan(0.86, 1.0), 0.4, { wall: glass, roof: body(col) }, 5810 + k * 7, { y: 0.68, z: 0.1 }));
+    for (const [px, pz] of [[-0.5, -L * 0.32], [0.5, -L * 0.32], [-0.5, L * 0.32], [0.5, L * 0.32]]) G.add(K.card(K.disc(0.18), tyre, 5820 + k, { x: px, y: 0.0, z: pz, ry: Math.PI / 2 }));
+    return G; };
+  [['#d8452e', 0, 0, false], ['#f2ead6', 1, 13, true], ['#3f6f9a', 2, 27, false]].forEach(([col, k, off, bus]) => { const h = popup(null, null, { node: mk(col, k, bus), height: 1.6, x: tX(0) + ROAD_SIDE, z: 0, yaw: 0, level: true }); CARS.push({ h, y: h.group.position.y, off }); K.STANDING.push(h); }); }
+const placeCars = (t) => { for (const c of CARS) { const z = ENGINE_Z + 12 + c.off - 3.6 * t; c.h.group.position.set(tX(z) + ROAD_SIDE, c.y, z); c.h.group.rotation.y = tDir(z) + Math.PI; } };
 // the mountainside: layered green hill cards up the slope, broadleaf and palms below them; nothing tall by the line
 for (const [z, w, h, col] of [[-62, 26, 9, C.slope], [-38, 24, 8, C.slopeB], [-14, 26, 9.5, C.slope], [10, 24, 8, C.slopeB], [30, 22, 8, C.slope]]) {
   for (let k = 0; k < 3; k++) { const [x, zz] = tPt(z + k * 1.4, -24 - k * 1.2); popup(P2.roughen((() => { const ww = w * (1 - k * 0.12), hh = h * (1 - k * 0.2), p = [[ww / 2, 0]]; for (let i = 1; i < 26; i++) { const t = i / 26, px = ww / 2 - t * ww, kk = Math.min(1, Math.abs(px / (ww / 2) - 0.1)); p.push([px, hh * (1 - Math.pow(kk, 1.8))]); } p.push([-ww / 2, 0]); return p; })(), rnd), hill(P2.shade(col, -0.16 + k * 0.12)), { x, z: zz, yaw: tDir(z), solid: w * 0.4 }); }
@@ -106,13 +138,13 @@ const cellSeed = (gx, gz, salt) => (Math.imul(Math.round(gx * 10), 73856093) ^ M
 for (let gz = -78; gz <= 34; gz += 3.4) for (let gx = -56; gx <= 40; gx += 3.4) {          // the land side only
   rnd = P2.rng(cellSeed(gx, gz, 17));
   const x = gx + (rnd() - 0.5) * 2.8, z = gz + (rnd() - 0.5) * 2.8, d = K.tDist(x, z);
-  if (x > tX(z) - 2 || d > 22 || inSight(x, z) || inShotB(x, z) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.2)) continue;
+  if (x > tX(z) - 2 || d > 22 || inSight(x, z) || inShotB(x, z) || (d > 7.5 && rnd() < 0.7) || Math.hypot(x - tPt(-14, -9.5)[0], z - tPt(-14, -9.5)[1]) < 5 || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.2)) continue;
   if (d > 5.6) { placed.push([x, z]); stamp(rnd() < 0.45 ? 'palm' : 'broadleaf', x, z, { cross: true, sway: 0.6, scale: 0.85 + rnd() * 0.35 }); }
   else if (d > 2.7) { placed.push([x, z]); stamp('pandanus', x, z, { yaw: (rnd() - 0.5) * 0.6, scale: 0.8 + rnd() * 0.3, sway: 0.4 }); }
 }
 for (let k = 0; k < 34; k++) {                                         // rocks along the shore, pandanus on the shelf above it
   rnd = P2.rng(700 + k); const z = -78 + k * 3.4 + (rnd() - 0.5) * 2, x = SHORE(z) + (rnd() - 0.3) * 1.6;
-  if (K.tDist(x, z) < 3.2) continue;
+  if (K.tDist(x, z) < 3.2 || x - tX(z) < ROAD_SIDE + 1.4) continue;
   stamp(rnd() < 0.7 ? 'rock' : 'pandanus', x, z, { yaw: (rnd() - 0.5) * 0.8, scale: 0.7 + rnd() * 0.5 });
 }
 // fishing boats out on the blue, bobbing
@@ -140,7 +172,7 @@ const check = checkContinuity(cam, { duration: LEN, fps: 30, cuts: CUTS });
 if (!check.ok) console.warn('papercraft: the camera path jumps', check.issues);
 let L0 = null, deepNow = null;
 H.setCameraController((t, dt, ctx) => {
-  K.placeTrain(trainS(t));
+  K.placeTrain(trainS(t)); placeCars(t);
   for (const b of BOATS) { b.h.group.position.y = b.y + Math.sin(t * 1.6 + b.ph) * 0.08; b.h.group.rotation.z = Math.sin(t * 1.3 + b.ph) * 0.05; }
   const c = cam(t);
   ctx.target.set(...c.tgt); ctx.camera.position.set(...c.pos); ctx.camera.lookAt(ctx.target);
@@ -152,6 +184,6 @@ H.setCameraController((t, dt, ctx) => {
 life.reset(H.target);
 H.onStep((t, dt) => life.update(dt, H.target));
 H.onRestart(() => { life.reset(H.target); K.placeTrain(0); });
-H.cue(0.0, () => H.hinges.forEach((h) => h.reset(1)));
+K.popWave({ z0: ENGINE_Z - 14, z1: SIGN_Z + 24 });
 
 H.start();
