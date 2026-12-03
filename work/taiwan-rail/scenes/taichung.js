@@ -131,7 +131,7 @@ life.flock({ size: 5, every: 6, height: 13, colors: ['#3a3040', '#4a3a44'] });
 // ---- the film: 7 s: the viaduct and the old station from the plaza side, then alongside into the new station -------
 const CUTS = [3.5];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [6, 4, z + 6], azim: 0.8 - 0.12 * u, pitchDeg: 42 - 4 * u, dist: 80 - 8 * u, deep: true }; }
-  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [0, 6.6, z], azim: -Math.PI / 2 + 0.36 - 0.12 * u, pitchDeg: 15 + 2 * u, dist: 36, deep: false };
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [3, 4, z + 12], azim: Math.PI + 0.3 - 0.1 * u, pitchDeg: 44 - 4 * u, dist: 80 - 8 * u, deep: true }; }
+  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [0, 5.6, z + 4], azim: Math.PI + 0.32 - 0.08 * u, pitchDeg: 36, dist: 40, deep: false };
 };
-runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [0.25, -0.1] }, life, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 50, start: 0.05, dur: 2.2 } });
+runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [-1.1, -0.2] }, life, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 50, start: 0.05, dur: 2.2 } });

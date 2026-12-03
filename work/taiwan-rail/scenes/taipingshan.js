@@ -169,7 +169,7 @@ const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [0.18, -0.1] });
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 const CUTS = [3.5, 99];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) + 2; return { tgt: [tX(z), 2.4, z], azim: tDir(z) - 0.42 + 0.1 * u, pitchDeg: 48 - 3 * u, dist: 70 - 12 * u }; }
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) + 2; return { tgt: [tX(z), 2.4, z], azim: tDir(z) - 1.25 + 0.1 * u, pitchDeg: 44 - 3 * u, dist: 70 - 12 * u }; }
   if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.36 - 0.1 * u, pitchDeg: 40, dist: 42 }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx, 2.6, sz], azim: signYaw, pitchDeg: 42 - 2 * u, dist: 34 + 4 * u };
 };

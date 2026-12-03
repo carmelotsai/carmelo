@@ -168,7 +168,7 @@ life.flock({ size: 4, every: 5, height: 9, colors: ['#ffffff', '#f4f0e8'] });
 const trainS = K.motion({ speed: 3.4, accel: 50, start: 0 });
 const CUTS = [3.5];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 6; return { tgt: [4, 4.6, z], azim: -0.62 + 0.12 * u, pitchDeg: 28 - 3 * u, dist: 82 - 10 * u, deep: true }; }
-  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [1, 6.2, z], azim: -Math.PI / 2 + 0.34 - 0.12 * u, pitchDeg: 12 + 2 * u, dist: 44, deep: false };
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 6; return { tgt: [3, 4.6, z + 14], azim: Math.PI + 0.32 - 0.1 * u, pitchDeg: 42 - 3 * u, dist: 84 - 10 * u, deep: true }; }
+  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [1.5, 4.0, z + 4], azim: Math.PI + 0.28 - 0.06 * u, pitchDeg: 38, dist: 42, deep: false };
 };
-runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [0.3, -0.12] }, life, onFrame: placeCars, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 40, start: 0.05, dur: 2.2 } });
+runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [-1.1, -0.2] }, life, onFrame: placeCars, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 40, start: 0.05, dur: 2.2 } });

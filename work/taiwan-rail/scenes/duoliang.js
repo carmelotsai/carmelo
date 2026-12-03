@@ -164,8 +164,8 @@ const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))
 const CUTS = [3.5, 99];
 // from the mountain side looking out over the line to the sea: the blue fills the top of the tall frame
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; return { tgt: [tX(z) + 4, 2.0, z], azim: tDir(z) - 1.25 + 0.15 * u, pitchDeg: 50 - 4 * u, dist: 78 - 12 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.3 - 0.1 * u, pitchDeg: 46, dist: 42, deep: false }; }
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; const zf = z - 4; return { tgt: [tX(zf), 2.0, zf], azim: tDir(zf) - 0.32 + 0.1 * u, pitchDeg: 46 - 4 * u, dist: 78 - 12 * u, deep: true }; }
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; const zf = z - 3; return { tgt: [tX(zf), 2.2, zf], azim: tDir(zf) - 0.3 + 0.08 * u, pitchDeg: 42, dist: 44, deep: false }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx, 2.6, sz], azim: signYaw, pitchDeg: 42 - 2 * u, dist: 34 + 4 * u, deep: false };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };

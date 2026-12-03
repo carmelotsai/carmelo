@@ -115,7 +115,7 @@ life.flyers({ count: 6, colors: ['#f2ead6', '#e8c84a'], size: 0.2 });
 // ---- the film: 7 s, two shots ----------------------------------------------------------------------------------------
 const CUTS = [3.5];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) + 4; return { tgt: [(tX(z) + RUIN_X) / 2 + 2, 5, z - 2], azim: -1.15 + 0.12 * u, pitchDeg: 26 - 3 * u, dist: 72 - 8 * u, deep: true }; }
-  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 1; return { tgt: [tX(z) + 2, 3.6, z], azim: tDir(z) - Math.PI / 2 + 0.32 - 0.1 * u, pitchDeg: 22 + 2 * u, dist: 40, deep: false };
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) + 4; const zf = z + 6; return { tgt: [tX(zf) * 0.65 + RUIN_X * 0.35, 4, zf], azim: tDir(zf) + Math.PI + 0.34 - 0.1 * u, pitchDeg: 40 - 3 * u, dist: 74 - 8 * u, deep: true }; }
+  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 1; const zf = z + 3; return { tgt: [tX(zf) + 1, 3.0, zf], azim: tDir(zf) + Math.PI + 0.3 - 0.08 * u, pitchDeg: 40, dist: 42, deep: false };
 };
-runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [0.25, -0.08] }, life, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 50, start: 0.05, dur: 2.2 } });
+runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [-1.1, -0.2] }, life, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 50, start: 0.05, dur: 2.2 } });

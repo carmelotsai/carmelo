@@ -146,12 +146,12 @@ life.flock({ size: 5, every: 6, height: 10, colors: ['#3a3040', '#4a3a44'] });
 
 // ---- the film: 11 s, three shots, ending on the board and the sunrise ---------------------------------------------------
 const trainS = TS;
-const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [0.25, -0.05] });
+const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [-1.1, -0.2] });
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 const CUTS = [3.5, 99];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; return { tgt: [tX(z) + 6, 2.0, z], azim: tDir(z) - 1.3 + 0.12 * u, pitchDeg: 34 - 4 * u, dist: 74 - 10 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; return { tgt: [tX(z), 2.2, z], azim: tDir(z) - Math.PI / 2 + 0.3 - 0.1 * u, pitchDeg: 38, dist: 40, deep: false }; }
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; const zf = z + 10; return { tgt: [tX(zf), 2.0, zf], azim: tDir(zf) + Math.PI + 0.32 - 0.1 * u, pitchDeg: 44 - 3 * u, dist: 72 - 10 * u, deep: true }; }
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; const zf = z + 3; return { tgt: [tX(zf), 2.2, zf], azim: tDir(zf) + Math.PI + 0.3 - 0.08 * u, pitchDeg: 40, dist: 42, deep: false }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx + 2.5, 3.4, sz - 2.5], azim: signYaw, pitchDeg: 24 - 4 * u, dist: 36 + 6 * u, deep: false };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
