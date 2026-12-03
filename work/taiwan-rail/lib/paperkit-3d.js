@@ -1099,10 +1099,20 @@ void main() {
   if ( any( isnan( base ) ) || any( isinf( base ) ) ) base = vec3( 0.0 );
   base = min( base, vec3( 3.0 ) );   // a hot pixel (a sliver of edge catching the key) must not bloom into a white disc
   {   // firefly filter: a lone pixel far brighter than its neighbours (a card's edge sliver catching the key) takes their colour
-    vec3 n4 = ( min( textureLod( tColor, vUv + vec2( texel.x, 0.0 ), 0.0 ).rgb, vec3( 3.0 ) ) + min( textureLod( tColor, vUv - vec2( texel.x, 0.0 ), 0.0 ).rgb, vec3( 3.0 ) )
-              + min( textureLod( tColor, vUv + vec2( 0.0, texel.y ), 0.0 ).rgb, vec3( 3.0 ) ) + min( textureLod( tColor, vUv - vec2( 0.0, texel.y ), 0.0 ).rgb, vec3( 3.0 ) ) ) * 0.25;
+    vec3 n4 = vec3( 0.0 );
+    for ( int k = 0; k < 8; k ++ ) { float a = float( k ) * 0.7853982; n4 += min( textureLod( tColor, vUv + vec2( cos( a ), sin( a ) ) * 3.5 * texel, 0.0 ).rgb, vec3( 3.0 ) ); }
+    n4 *= 0.125;
     float lb = dot( base, vec3( 0.2126, 0.7152, 0.0722 ) ), ln = dot( n4, vec3( 0.2126, 0.7152, 0.0722 ) );
-    if ( lb > ln * 1.8 + 0.35 ) base = n4;
+    if ( lb > ln * 1.6 + 0.3 ) base = n4;
+  }
+  // a crack between two cards (a slotted cross's seam) shows the empty background through one pixel; its far-depth blur
+  // would print it as a white disc. Fill it from the paper around it, and keep such pixels out of the gather below.
+  bool selfSky = rawDepth( vUv ) >= 0.99999;
+  if ( selfSky ) {
+    vec3 acc4 = vec3( 0.0 ); float n = 0.0;
+    for ( int k = 0; k < 8; k ++ ) { float a = float( k ) * 0.7853982; vec2 q = vUv + vec2( cos( a ), sin( a ) ) * 2.5 * texel;
+      if ( rawDepth( q ) < 0.99999 ) { acc4 += min( textureLod( tColor, q, 0.0 ).rgb, vec3( 3.0 ) ); n += 1.0; } }
+    if ( n >= 5.0 ) { gl_FragColor = vec4( acc4 / n, 1.0 ); return; }
   }
   float c = coc( vUv );
   if ( c < 0.6 ) { gl_FragColor = vec4( base, 1.0 ); return; }
@@ -1115,6 +1125,7 @@ void main() {
     vec2 uv = vUv + o * texel;
     float d = length( o );
     float w = smoothstep( d - 1.0, d + 1.0, coc( uv ) ) * pow( tr, 0.6667 ); // ... re-weighted to the area; tap must reach us
+    if ( !selfSky && rawDepth( uv ) >= 0.99999 ) w = 0.0;
     vec3 s = textureLod( tColor, uv, 0.0 ).rgb;
     s = ( any( isnan( s ) ) || any( isinf( s ) ) ) ? vec3( 0.0 ) : min( s, vec3( 3.0 ) );
     w *= 1.0 + uBoost * min( dot( s, vec3( 0.2126, 0.7152, 0.0722 ) ), 6.0 );
@@ -1147,7 +1158,9 @@ float contactAO( vec2 uv, vec2 texel ) {
   vec3 pu = viewAt( uv + vec2( 0.0, texel.y ) ), pd = viewAt( uv - vec2( 0.0, texel.y ) );
   vec3 dx = abs( pr.z - P.z ) < abs( P.z - pl.z ) ? pr - P : P - pl;   // smaller-difference neighbours: no smear
   vec3 dy = abs( pu.z - P.z ) < abs( P.z - pd.z ) ? pu - P : P - pd;   // across silhouettes
-  vec3 N = normalize( cross( dx, dy ) );
+  vec3 cr = cross( dx, dy );
+  if ( !( dot( cr, cr ) > 1e-14 ) ) return 1.0;   // edge-on sliver: no normal, no occlusion (a NaN here printed white dots)
+  vec3 N = normalize( cr );
   float R = uAo.y;
   vec2 rUv = R * uProjXY / ( 2.0 * max( -P.z, 1e-3 ) );
   float phi = ign( gl_FragCoord.xy * 1.37 ) * 6.2831853, occ = 0.0;
@@ -1224,6 +1237,7 @@ void main() {
   vec2 gp = floor( gl_FragCoord.xy / uLens.z );
   float nz = hash12( gp + floor( uTime * 60.0 ) * 17.0 ) - 0.5;
   col += nz * uLens.y * ( 0.35 + 1.3 * sqrt( max( l, 0.0 ) ) * ( 1.0 - 0.6 * l ) ) * ( 1.0 - smoothstep( 1.0, 4.0, c ) ); // none inside the blur: the shipped frames' blur is silky (grain there reads as a screen filter)
+  if ( any( isnan( col ) ) || any( isinf( col ) ) ) col = uHaze;
   gl_FragColor = vec4( clamp( col, 0.0, 1.0 ), 1.0 );
 }
 `;

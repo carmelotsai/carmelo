@@ -66,7 +66,7 @@ const ENG = K.train(ENGINE_Z, { coaches: 4 });
 const POOL = {};
 const pool = (name, n, make, o = {}) => { POOL[name] = Array.from({ length: n }, (_, i) => { const [pts, paint] = make(i); return { pts, mat: H.printed(pts, paint, { res: 0.85, ...o }) }; }); };
 const stamp = (name, x, z, o = {}) => { const v = POOL[name][Math.floor(rnd() * POOL[name].length)]; return popup(v.pts, null, { materials: v.mat, x, z, ...o }); };
-pool('conifer', 3, K.conifer, { cross: true });
+pool('conifer', 3, K.conifer);   // single cards turned to the cameras: a slotted cross's seam glinted white in the low sun
 const signYaw = tDir(SIGN_Z) - 0.9;
 // the sightline from the board camera passes over the line toward the cloud sea; nothing tall in it
 const SIGHT = (() => { const [sx, sz] = tPt(SIGN_Z, -1.8); return { x0: sx, z0: sz, x1: sx + Math.sin(signYaw) * 30, z1: sz + Math.cos(signYaw) * 30 }; })();
@@ -89,11 +89,12 @@ for (let k = 0; k < 14; k++) { rnd = P2.rng(900 + k); const z = -74 + k * 7.6 + 
   for (let k = 0; k < 3; k++) { const zk = pz - 4 + k * 4.05, [qx, qz] = tPt(zk, -3.9), qy = tDir(zk);
     popup(null, null, { node: prismFold([[-1.4, 0], [1.4, 0], [1.4, -4.1], [-1.4, -4.1]], { h: 0.5, roof: 'flat', paper: H.paper, seed: 6600 + k, center: true, paints: { wall: (P) => { feltBase(P, '#b8ab94', 0.08); P.innerShade('#3c382f', { alpha: 0.26, blurPx: 7 }); }, roof: (P) => { const { box } = P; feltBase(P, '#cfc2a8', 0.08); P.layer((g) => { g.fillStyle = '#e8c84a'; g.fillRect(box.x1 - box.w * 0.12, box.y0 - 1, box.w * 0.1, box.h + 2); }, '#e8c84a', { lip: 0.6 }); P.innerShade('#3c382f', { alpha: 0.24, blurPx: 7 }); } }, print: { pxPerUnit: 40 } }), height: 0.5, x: qx, z: qz, yaw: qy, solid: 0 });
     K.clearOfTrain(`platform ${k}`, qx, qz, qy, 2.8, 4.1); }
-  const [sx, sz] = tPt(pz - 3.5, -4.4);   // a small wooden shelter on the platform (a big house here stood in the side shot's foreground)
+  // the station house stands across the line on the ridge lip, so in the side and board shots it is the backdrop behind the train
+  const SZ = 0, [sx, sz] = tPt(SZ, 4.9), syaw = tDir(SZ) - Math.PI / 2;
   const paintWood = (P) => { const { box } = P; feltBase(P, C.wood, 0.08); P.marks('stripe', { color: P2.shade(C.wood, -0.25), alpha: 0.35, size: 0.06 }); P.layer((g) => { g.fillStyle = '#ffd890'; D.rect(g, box.x0 + box.w * 0.15, box.y0 + box.h * 0.32, box.w * 0.2, box.h * 0.3, box.w * 0.02); D.rect(g, box.x0 + box.w * 0.65, box.y0 + box.h * 0.32, box.w * 0.2, box.h * 0.3, box.w * 0.02); g.fillStyle = '#4a3020'; D.rect(g, box.x0 + box.w * 0.42, box.y0, box.w * 0.16, box.h * 0.6, box.w * 0.02); }, '#ffd890', { lip: 0.8 }); P.innerShade('#2a1a10', { alpha: 0.28, blurPx: 8 }); };
   const paintRoof = (P) => { feltBase(P, C.roof, 0.1); P.marks('stripe', { color: P2.shade(C.roof, -0.25), alpha: 0.4, size: 0.1 }); P.innerShade('#1e0e08', { alpha: 0.3, blurPx: 7 }); };
-  popup(null, null, { node: boxFold({ w: 2.8, d: 1.5, wallH: 1.5, roofH: 0.8, overhang: 0.25, paper: H.paper, seed: 6650, paints: { front: paintWood, gable: paintWood, roof: paintRoof }, print: { pxPerUnit: 40 } }), height: 2.3, x: sx, z: sz, yaw, solid: 1.2 });
-  K.clearOfTrain('shelter', sx, sz, yaw, 3.3, 1.9);
+  popup(null, null, { node: boxFold({ w: 6.4, d: 2.8, wallH: 2.6, roofH: 1.5, overhang: 0.35, paper: H.paper, seed: 6650, paints: { front: paintWood, gable: paintWood, roof: paintRoof }, print: { pxPerUnit: 40 } }), height: 4.1, x: sx, z: sz, yaw: syaw, solid: 2.6 });
+  K.clearOfTrain('station', sx, sz, syaw, 7.1, 3.5);
   const [bx, bz] = tPt(SIGN_Z, -4.8); K.stationSign('阿里山', 'Alishan', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4);
 }
 // the giant red cypresses (神木): bark-ribbed trunks far taller than the train, crowns of dark clumps high above,
@@ -134,7 +135,7 @@ for (let gz = -78; gz <= 34; gz += 3.6) for (let gx = -56; gx <= 40; gx += 3.6) 
   const x = gx + (rnd() - 0.5) * 3, z = gz + (rnd() - 0.5) * 3, d = K.tDist(x, z);
   if (x > tX(z) - 2 || d < 6.2 || d > 26 || inSight(x, z) || inShotB(x, z) || GIANTS.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 3.5)) continue;
   if (placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.4)) continue;
-  placed.push([x, z]); stamp('conifer', x, z, { cross: true, sway: 0.4, scale: 0.9 + rnd() * 0.4 });
+  placed.push([x, z]); stamp('conifer', x, z, { yaw: tDir(z) - 1.15 + (rnd() - 0.5) * 0.3, sway: 0.4, scale: 0.9 + rnd() * 0.4 });
 }
 
 // ---- life: a few birds against the sun, motes in the low light ------------------------------------------------------
