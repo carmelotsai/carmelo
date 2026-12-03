@@ -7,7 +7,7 @@ cards laid over the film, not by boards in the scene.
 | # | Segment | Page | Scene |
 |---|---------|------|-------|
 | 1 | 阿里山 Alishan | `alishan.html` | departure at sunrise: cypress ridge, giant sacred trees, the station, the sea of clouds |
-| 2 | 西螺大橋 Xiluo Bridge | `xiluo.html` | across the red Warren truss over the braided 濁水溪, watermelon fields on the bars |
+| 2 | 西螺大橋 Xiluo Bridge | `xiluo.html` | on a concrete railway bridge beside the red road bridge (cars inside its trusses) over the braided 濁水溪 |
 | 3 | 台中車站 Taichung | `taichung.html` | on the viaduct into the white elevated station; the old red-brick station below |
 | 4 | 龍騰斷橋 Longteng | `longteng.html` | past the broken brick arches in the valley, tung blossom (油桐花) falling |
 | 5 | 十分 Shifen | `pingxi.html` | down the old street between the shops, sky lanterns rising |

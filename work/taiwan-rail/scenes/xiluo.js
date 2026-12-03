@@ -1,6 +1,6 @@
-// Segment 2 of the round-island film: 西螺大橋 Xiluo Bridge over the 濁水溪 Zhuoshui River. The paper Shay crosses the long
-// red Warren-truss bridge (it once carried a sugar railway track down its middle) above a wide braided riverbed of
-// gravel bars, grey-green channels, silvergrass and the riverbed watermelon fields. It never stops.
+// Segment 2 of the round-island film: 西螺大橋 Xiluo Bridge over the 濁水溪 Zhuoshui River. The paper Shay crosses on a
+// plain concrete railway bridge beside the long red road bridge (cars run inside its through trusses), above a wide
+// braided riverbed of gravel bars, grey-green channels, silvergrass and the riverbed watermelon fields. It never stops.
 //
 // PAPER SPEC
 // BRIEF    the red steel truss bridge running into the distance, the train inside the trusses, the river's gravel
@@ -13,6 +13,7 @@ import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { createHarness, MOODS } from '../harness.js';
 import { createRailKit } from '../rail-kit.js';
+import { makeCard } from 'papercraft/lib/paperkit-3d.js';
 import { runFilm, ease } from './film.js';
 
 const C = { gravel: '#aeb0aa', gravelD: '#9a9c96', water: '#7f9ea2', waterL: '#a3bfbc', red: '#c23a2e', redD: '#8e2a22', concrete: '#b9b2a4', deck: '#8c857a', grass: '#e8dcc0', field: '#7a9a52', peak: '#7f96b4', peakB: '#a6b8cc' };
@@ -55,32 +56,77 @@ H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn, band, ribbon, drifts }) =>
   drifts((x, y) => { const q = gr(); g.fillStyle = P2.rgba(q < 0.5 ? '#9a8e76' : '#ddd2b8', 0.6); g.beginPath(); g.ellipse(x, y, 1.6 + gr() * 1.4, 1.0, gr() * 3, 0, 7); g.fill(); }, { n: 9000, inside: 0.4 });
 });
 
-// ---- the bridge: one span every 10 units, a deck on twin concrete columns, a red Warren truss each side ------------
-const SPAN = 10, TH = 4.9, BAR = 0.36;
-const trussOutline = [[-SPAN / 2, 0], [SPAN / 2, 0], [SPAN / 2, TH], [-SPAN / 2, TH]];
-const inset = (tri, b) => { const [A, B, Cc] = tri, la = Math.hypot(B[0] - Cc[0], B[1] - Cc[1]), lb = Math.hypot(A[0] - Cc[0], A[1] - Cc[1]), lc = Math.hypot(A[0] - B[0], A[1] - B[1]), per = la + lb + lc;
-  const I = [(la * A[0] + lb * B[0] + lc * Cc[0]) / per, (la * A[1] + lb * B[1] + lc * Cc[1]) / per], s = (per / 2), area = Math.abs((B[0] - A[0]) * (Cc[1] - A[1]) - (Cc[0] - A[0]) * (B[1] - A[1])) / 2, r = area / s, k = Math.max(0.05, (r - b) / r);
-  return tri.map(([x, y]) => [I[0] + (x - I[0]) * k, I[1] + (y - I[1]) * k]); };
-const h2 = SPAN / 2, q2 = SPAN / 4;
-const trussHoles = [[[-h2, 0], [0, 0], [-q2, TH]], [[-q2, TH], [q2, TH], [0, 0]], [[0, 0], [h2, 0], [q2, TH]], [[-h2, 0], [-q2, TH], [-h2, TH]], [[h2, 0], [h2, TH], [q2, TH]]].map((t) => inset(t, BAR).map(([x, y]) => [Math.max(-h2 + BAR * 1.4, Math.min(h2 - BAR * 1.4, x)), Math.max(BAR * 1.5, Math.min(TH - BAR * 1.5, y))]));
-const paintTruss = (P) => { const { box } = P; feltBase(P, C.red, 0.1); P.layer((g) => { g.fillStyle = C.redD; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.05); g.fillRect(box.x0 - 1, box.y1 - box.h * 0.05, box.w + 2, box.h * 0.05 + 1); }, C.redD, { lip: 0.6 }); P.innerShade('#3a0e0a', { alpha: 0.26, blurPx: 5 }); };
+// ---- two bridges side by side. The red 西螺大橋 is a ROAD bridge (cars run inside its trusses): each span a through
+// truss with inclined end posts and a polygonal top chord (high mid-span, low at the ends), Warren diagonals with a
+// vertical at every node, an X portal at each end, struts overhead, railings, on plate piers. The train crosses
+// beside it on a plain concrete railway bridge on the same pier line.
+const SPAN = 14, NP = 8, PW = SPAN / NP, h2 = SPAN / 2;
+const RX = 6.6, RW = 5.0, RDECK = 2.6;               // the road bridge: centre x, deck width, deck top
+const HM = 4.7, HE = 2.9;                             // truss height mid-span, at the first panel points
+const topY = (x) => HM - (HM - HE) * Math.pow(Math.abs(x) / (h2 - PW), 2);
+const BN = Array.from({ length: NP + 1 }, (_, i) => [-h2 + i * PW, 0]);
+const TN = Array.from({ length: NP + 1 }, (_, i) => [-h2 + i * PW, topY(-h2 + i * PW)]);
+const trussOutline = [[-h2, 0], [h2, 0], ...TN.slice(1, NP).reverse()];
+// a convex hole shrunk by the bar width (the bottom chord is heavier)
+const shrink = (poly, b) => { let A = 0; for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; A += x1 * y2 - x2 * y1; } const sg = A > 0 ? 1 : -1;
+  const L = poly.map((p, i) => { const q = poly[(i + 1) % poly.length], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy), nx = -dy / l * sg, ny = dx / l * sg, bb = (Math.abs(p[1]) < 1e-6 && Math.abs(q[1]) < 1e-6) ? b * 1.9 : b; return [p[0] + nx * bb, p[1] + ny * bb, dx, dy]; });
+  return L.map((l1, i) => { const l0 = L[(i - 1 + L.length) % L.length], det = l0[2] * l1[3] - l0[3] * l1[2], t = ((l1[0] - l0[0]) * l1[3] - (l1[1] - l0[1]) * l1[2]) / det; return [l0[0] + l0[2] * t, l0[1] + l0[3] * t]; }); };
+const trussHoles = (() => { const tris = [[BN[0], BN[1], TN[1]], [BN[NP - 1], BN[NP], TN[NP - 1]]];
+  for (let i = 1; i <= NP - 2; i++) { if (i % 2) tris.push([BN[i], BN[i + 1], TN[i]], [BN[i + 1], TN[i + 1], TN[i]]); else tris.push([BN[i], BN[i + 1], TN[i + 1]], [BN[i], TN[i + 1], TN[i]]); }
+  return tris.map((t) => shrink(t, 0.13)); })();
+const paintTruss = (P) => { feltBase(P, C.red, 0.1); P.innerShade('#3a0e0a', { alpha: 0.24, blurPx: 4 }); };
 const paintBeam = (P) => { feltBase(P, C.red, 0.08); };
 const paintConcrete = (P) => { feltBase(P, C.concrete, 0.1); P.marks('hatch', { color: '#8a8478', alpha: 0.35, size: 0.04 }); P.innerShade('#2a2620', { alpha: 0.28, blurPx: 6 }); };
-const paintDeckTop = (P) => { const { box } = P; feltBase(P, C.deck, 0.08);
+const paintRoad = (P) => { const { box } = P; feltBase(P, '#8f8e8a', 0.06); P.layer((g) => { g.fillStyle = '#f2ead0'; for (let y = box.y0; y < box.y1; y += 1.4) g.fillRect(-0.06, y, 0.12, 0.7); }, '#f2ead0', { lip: 0.4 }); P.innerShade('#1e1c18', { alpha: 0.18, blurPx: 6 }); };
+const paintTrack = (P) => { const { box } = P; feltBase(P, C.deck, 0.08);
   P.layer((g) => { g.fillStyle = '#5a4e40'; for (let y = box.y0 + 0.3; y < box.y1; y += 1.0) g.fillRect(-1.15, y, 2.3, 0.4); }, '#5a4e40', { lip: 0.6 });
   P.layer((g) => { g.fillStyle = '#4f4c48'; for (const s of [-1, 1]) g.fillRect(s * 0.62 - 0.08, box.y0 - 1, 0.16, box.h + 2); g.fillStyle = '#c8c4bc'; for (const s of [-1, 1]) g.fillRect(s * 0.62 - 0.08, box.y0 - 1, 0.05, box.h + 2); }, '#4f4c48', { lip: 0.8 });
   P.innerShade('#1e1c18', { alpha: 0.2, blurPx: 6 }); };
-function span(zc, k) {
+// one print each, cut again for every span
+const TRUSS_MAT = H.printed(trussOutline, paintTruss, { res: 0.9, cross: true, holes: trussHoles });
+const railPts = [[-h2, 0], [h2, 0], [h2, 0.62], [-h2, 0.62]];
+const railHoles = Array.from({ length: Math.round(SPAN / 0.5) }, (_, i) => { const x0 = -h2 + 0.08 + i * 0.5, x1 = Math.min(h2 - 0.08, x0 + 0.38); return [[x0, 0.1], [x1, 0.1], [x1, 0.5], [x0, 0.5]]; }).filter((q) => q[1][0] > q[0][0] + 0.1);
+const RAIL_MAT = H.printed(railPts, paintTruss, { res: 0.9, cross: true, holes: railHoles });
+const portalPts = [[-RW / 2, 0], [RW / 2, 0], [RW / 2, 0.95], [-RW / 2, 0.95]];
+const portalHoles = (() => { const b = 0.11, w = RW / 2, hh = 0.95, c = [0, hh / 2], out = []; for (const s of [-1, 1]) { out.push(shrink([[s * 0, c[1]], [s * w, 0], [s * w, hh]].map(([x, y]) => [x, y]), b)); } out.push(shrink([[-w, 0], [w, 0], c], b), shrink([[w, hh], [-w, hh], c], b)); return out.map((q) => q.map(([x, y]) => [Math.max(-w + 0.12, Math.min(w - 0.12, x)), Math.max(0.1, Math.min(hh - 0.1, y))])); })();
+const PORTAL_MAT = H.printed(portalPts, paintTruss, { res: 0.9, cross: true, holes: portalHoles });
+const cut = (pts, mat, holes, { x = 0, y = 0, z = 0, ry = 0 } = {}) => { const m = makeCard(pts, { materials: mat, holes, paper: H.paper, thickness: 0.06 }); m.position.set(x, y, z); m.rotation.y = ry; return m; };
+
+function roadSpan(zc, k) {
   const G = new H.THREE.Group(), s = 6000 + k * 37;
-  G.add(standing(plan(4.8, SPAN), 0.55, { wall: paintConcrete, roof: paintDeckTop }, s, { y: DECK - 0.55, z: 0 }));
-  for (const px of [-1.5, 1.5]) G.add(standing(P2.shape.ngon(10, 0.5), DECK - 0.55, { wall: paintConcrete, roof: paintConcrete }, s + 3 + px, { x: px, z: SPAN / 2 }));
-  G.add(standing(plan(4.6, 1.1), 0.5, { wall: paintConcrete, roof: paintConcrete }, s + 6, { y: DECK - 1.05, z: SPAN / 2 }));
-  for (const sx of [-1, 1]) G.add(card(trussOutline, paintTruss, s + 10 + sx, { x: sx * 2.3, y: DECK - 0.3, ry: Math.PI / 2, holes: trussHoles, px: 34 }));
-  for (const bz of [-h2 + 0.15, 0, h2 - 0.15]) G.add(standing(plan(4.4, 0.3), 0.3, { wall: paintBeam, roof: paintBeam }, s + 20 + bz, { y: DECK - 0.3 + TH - 0.42, z: bz }));
-  for (const bz of [-q2, q2]) G.add(standing(plan(4.4, 0.22), 0.22, { wall: paintBeam, roof: paintBeam }, s + 30 + bz, { y: DECK - 0.3 + TH - 0.4, z: bz }));
-  const h = popup(null, null, { node: G, height: 8, x: 0, z: zc, yaw: 0, level: true }); K.STANDING.push(h); return h;
+  G.add(standing(plan(RW + 0.4, SPAN), 0.45, { wall: paintConcrete, roof: paintRoad }, s, { y: RDECK - 0.45 }));
+  G.add(standing(plan(RW - 0.6, 1.0), RDECK - 0.45, { wall: paintConcrete, roof: paintConcrete }, s + 3, { z: h2 }));   // plate pier
+  for (const sx of [-1, 1]) {
+    G.add(cut(trussOutline, TRUSS_MAT, trussHoles, { x: sx * RW / 2, y: RDECK, ry: Math.PI / 2 }));
+    G.add(cut(railPts, RAIL_MAT, railHoles, { x: sx * (RW / 2 - 0.3), y: RDECK, ry: Math.PI / 2 }));
+  }
+  for (const sz of [-1, 1]) G.add(cut(portalPts, PORTAL_MAT, portalHoles, { y: RDECK + HE - 0.95, z: sz * (h2 - PW) }));
+  for (let i = 2; i <= NP - 2; i++) { const zz = -(-h2 + i * PW); G.add(standing(plan(RW, 0.16), 0.16, { wall: paintBeam, roof: paintBeam }, s + 20 + i, { y: RDECK + topY(-h2 + i * PW) - 0.2, z: zz })); }
+  const h = popup(null, null, { node: G, height: 8, x: RX, z: zc, yaw: 0, level: true }); K.STANDING.push(h); return h;
 }
-for (let k = 0, zc = -85; zc < 42; zc += SPAN, k++) span(zc, k);
+function railSpan(zc, k) {
+  const G = new H.THREE.Group(), s = 6500 + k * 41;
+  G.add(standing(plan(3.4, SPAN), 0.7, { wall: paintConcrete, roof: paintTrack }, s, { y: DECK - 0.7 }));
+  G.add(standing(plan(2.6, 1.0), DECK - 0.7, { wall: paintConcrete, roof: paintConcrete }, s + 3, { z: h2 }));
+  for (const sx of [-1, 1]) G.add(standing(plan(0.16, SPAN), 0.3, { wall: paintConcrete, roof: paintConcrete }, s + 5 + sx, { x: sx * 1.62, y: DECK }));   // low parapets
+  const h = popup(null, null, { node: G, height: 6, x: 0, z: zc, yaw: 0, level: true }); K.STANDING.push(h); return h;
+}
+for (let k = 0, zc = -84; zc < 46; zc += SPAN, k++) { roadSpan(zc, k); railSpan(zc, k); }
+
+// cars on the road bridge, both ways
+const CARS = [];
+{ const body = (col) => (P) => { feltBase(P, col, 0.1); P.innerShade('#141414', { alpha: 0.26, blurPx: 5 }); };
+  const glass = (P) => { const { box } = P; feltBase(P, '#f2eee4', 0.06); P.layer((g) => { g.fillStyle = '#4a5a68'; g.fillRect(box.x0 + box.w * 0.1, box.y0 + box.h * 0.2, box.w * 0.8, box.h * 0.6); }, '#4a5a68', { lip: 0.5 }); };
+  const tyre = (P) => feltBase(P, '#2a2826', 0.06);
+  const mk = (col, k, big) => { const G = new H.THREE.Group(), L = big ? 3.0 : 1.9;
+    G.add(standing(plan(1.0, L), big ? 1.3 : 0.6, { wall: body(col), roof: body(col) }, 5800 + k * 7, { y: 0.18 }));
+    if (!big) G.add(standing(plan(0.86, 1.0), 0.4, { wall: glass, roof: body(col) }, 5810 + k * 7, { y: 0.78, z: -0.1 }));
+    for (const [px, pz] of [[-0.5, -L * 0.32], [0.5, -L * 0.32], [-0.5, L * 0.32], [0.5, L * 0.32]]) G.add(card(K.disc(0.18), tyre, 5820 + k, { x: px, y: 0.0, z: pz, ry: Math.PI / 2 }));
+    return G; };
+  [['#d8452e', 0, -30, 1, false], ['#f2ead6', 1, -12, 1, true], ['#3f6f9a', 2, 6, 1, false], ['#e8c040', 3, -40, -1, false], ['#5a8a5a', 4, -18, -1, false], ['#f4f0e8', 5, 4, -1, false]].forEach(([col, k, z0, dir, big]) => {
+    const h = popup(null, null, { node: mk(col, k, big), height: 1.6, x: RX + dir * 1.15, z: z0, yaw: dir > 0 ? 0 : Math.PI, level: true });
+    CARS.push({ h, y: h.group.position.y + RDECK, z0, dir }); K.STANDING.push(h); }); }
+const placeCars = (t) => { for (const c of CARS) { c.h.group.position.set(RX + c.dir * 1.15, c.y, c.z0 + c.dir * 3.0 * t); } };
 
 // ---- the train -----------------------------------------------------------------------------------------------------
 const ENG = K.train(ENGINE_Z, { coaches: 4 });
@@ -98,10 +144,10 @@ const onWater = (x, z) => [0, 1, 2, 3].some((k) => Math.abs(z - chan(k)(x)) < 3.
 for (let k = 0; k < 150; k++) {                                         // silvergrass tufts on the bars, clear of the bridge
   rnd = P2.rng(4000 + k);
   const x = -60 + rnd() * 120, z = -80 + rnd() * 104;
-  if (Math.abs(x) < 5.5 || onWater(x, z) || (x < 0 && x > -40 && Math.abs(z + 2) < 14)) continue;
+  if ((x > -3.5 && x < RX + RW / 2 + 1.5) || onWater(x, z) || (x < 0 && x > -40 && Math.abs(z + 2) < 14)) continue;
   stamp('grass', x, z, { scale: 0.8 + rnd() * 0.6, sway: 0.7, yaw: (rnd() - 0.5) * 0.6 - 0.4 });
 }
-for (let x = -64; x <= 64; x += 4.2) { if (Math.abs(x) < 6) continue; rnd = P2.rng(5000 + Math.round(x * 10)); stamp('tree', x + (rnd() - 0.5) * 2, BANK_N + 4 + rnd() * 6, { scale: 0.8 + rnd() * 0.3, sway: 0.35, yaw: -0.4 }); }
+for (let x = -64; x <= 64; x += 4.2) { if (x > -5 && x < RX + 5) continue; rnd = P2.rng(5000 + Math.round(x * 10)); stamp('tree', x + (rnd() - 0.5) * 2, BANK_N + 4 + rnd() * 6, { scale: 0.8 + rnd() * 0.3, sway: 0.35, yaw: -0.4 }); }
 // farm sheds on the north bank: small boxes with tin roofs
 { const wall = (col) => (P) => { feltBase(P, col, 0.08); P.innerShade('#2a2418', { alpha: 0.26, blurPx: 6 }); };
   const tin = (P) => { feltBase(P, '#6f8a9a', 0.1); P.marks('stripe', { color: '#4a6070', alpha: 0.4, size: 0.08 }); P.innerShade('#1a2228', { alpha: 0.28, blurPx: 6 }); };
@@ -122,7 +168,7 @@ life.flock({ size: 4, every: 5, height: 9, colors: ['#ffffff', '#f4f0e8'] });
 const trainS = K.motion({ speed: 3.4, accel: 50, start: 0 });
 const CUTS = [3.5];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 6; return { tgt: [0, 3.2, z], azim: -0.62 + 0.12 * u, pitchDeg: 30 - 3 * u, dist: 66 - 8 * u, deep: true }; }
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 6; return { tgt: [3, 3.2, z], azim: -0.62 + 0.12 * u, pitchDeg: 30 - 3 * u, dist: 66 - 8 * u, deep: true }; }
   const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [0, 4.4, z], azim: -Math.PI / 2 + 0.34 - 0.12 * u, pitchDeg: 16 + 2 * u, dist: 34, deep: false };
 };
-runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [0.3, -0.12] }, life, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 40, start: 0.05, dur: 2.2 } });
+runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [0.3, -0.12] }, life, onFrame: placeCars, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 40, start: 0.05, dur: 2.2 } });
