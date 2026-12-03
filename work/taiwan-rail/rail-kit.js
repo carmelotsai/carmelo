@@ -270,8 +270,8 @@ export function createRailKit(H, { x: tX, dir: tDir, colors = {}, elev = () => 0
   // ---- the station name board: two posts, a white board, the name in dark ink, a red rule above --------------------
   // Chinese is set in the container's WenQuanYi Zen Hei; Latin under it in a serif. Stands like a real board: on the
   // page, facing the camera side given by yaw.
-  function stationSign(name, latin, x, z, { yaw = 0, scale = 1, seed = 9100 } = {}) {
-    const W = 4.6, Hb = 1.7, post = 2.2;
+  function stationSign(name, latin, x, z, { yaw = 0, scale = 1, seed = 9100, post = 2.2 } = {}) {   // post: leg height (small = a board mounted flat on a wall)
+    const W = 4.6, Hb = 1.7;
     const pts = P2.fromDrawing((g) => { D.rect(g, -W / 2 + 0.3, 0, 0.26, post + 0.2); D.rect(g, W / 2 - 0.56, 0, 0.26, post + 0.2); D.rect(g, -W / 2, post, W, Hb, 0.08); }, { w: W + 0.4, h: post + Hb + 0.3, name: 'station sign' });
     const paint = (P) => {
       const { box } = P, by0 = box.y0 + post, cx = (box.x0 + box.x1) / 2;
