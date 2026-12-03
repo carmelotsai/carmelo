@@ -91,9 +91,13 @@ export function paperMaterial({ color = '#ffffff', map = null, normalMap = null,
     shader.uniforms.uPaperTransTint = PAPER_LIGHT.transTint;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PAPER)
-      .replace('#include <lights_fragment_begin>', paperLightsChunk());
+      .replace('#include <lights_fragment_begin>', paperLightsChunk())
+      // a degenerate derivative tangent frame (a sliver texel during a card's rise) gives a NaN normal: the pixel renders
+      // black, and the post chain spreads it into a white disc. Fall back to the unperturbed normal, and never emit NaN.
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif ( any( isnan( normal ) ) || any( isinf( normal ) ) ) normal = nonPerturbedNormal;')
+      .replace('#include <opaque_fragment>', 'if ( any( isnan( outgoingLight ) ) || any( isinf( outgoingLight ) ) ) outgoingLight = diffuseColor.rgb * 0.4;\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => (alphaTest > 0 ? 'papercraft-paper-cutout' : 'papercraft-paper');
+  m.customProgramCacheKey = () => (alphaTest > 0 ? 'papercraft-paper-cutout-v2' : 'papercraft-paper-v2');
   return m;
 }
 
