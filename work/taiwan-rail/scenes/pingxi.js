@@ -108,12 +108,32 @@ const paintLantern = (col, wish) => (P) => {
   P.glow((g) => { g.fillRect(box.x0, box.y0, box.w, box.h * 0.16); });
   P.innerShade(P2.shade(col, -0.5), { alpha: 0.22, blurPx: 7 });
 };
+// a real 平溪 sky lantern: taller than wide, flaring out toward the top, four panels each its own colour with its own
+// brushed wish, a softly domed top gathered to a point, open at the foot where the burning fuel pad hangs and glows
+const LW0 = 0.4, LW1 = 0.62, LH = 1.8, DOME = 0.1;                  // half-widths at the foot and the top, height, dome rise
+const paintDome = (col) => (P) => { feltBase(P, P2.shade(col, 0.12), 0.04); P.innerShade(P2.shade(col, -0.45), { alpha: 0.2, blurPx: 6 }); };
+const paintFuel = (P) => { const { box } = P; feltBase(P, '#ffcf6a', 0.04); P.layer((g) => { g.fillStyle = '#fff4d0'; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.3, 0, 7); g.fill(); }, '#fff4d0', { lip: 0.3 }); P.glow((g) => { g.fillRect(box.x0, box.y0, box.w, box.h); }); };
+function skyLantern(k) {
+  const G = new H.THREE.Group(), lean = Math.atan((LW1 - LW0) / LH), slope = Math.atan(DOME / LW1);
+  const trap = [[-LW0, 0], [LW0, 0], [LW1, LH], [-LW1, LH]];
+  for (let i = 0; i < 4; i++) {
+    const col = C.lantern[(k + i) % C.lantern.length], wish = WISHES[(k + i * 2) % WISHES.length];
+    const side = new H.THREE.Group(); side.rotation.y = i * Math.PI / 2; G.add(side);
+    const panel = K.card(trap, paintLantern(col, wish), 7800 + k * 13 + i);
+    const pv = new H.THREE.Group(); pv.position.z = LW0; pv.rotation.x = lean; pv.add(panel); side.add(pv);
+    const tri = K.card([[-LW1, 0], [LW1, 0], [0, Math.hypot(LW1, DOME)]], paintDome(col), 7850 + k * 13 + i);
+    const tv = new H.THREE.Group(); tv.position.set(0, LH, LW1); tv.rotation.x = -(Math.PI / 2 - slope); tv.add(tri); side.add(tv);
+  }
+  const fuel = K.card(K.disc(0.13, 20, 0), paintFuel, 7890 + k); fuel.position.y = 0.18; G.add(fuel);
+  const fuel2 = K.card(K.disc(0.13, 20, 0), paintFuel, 7891 + k); fuel2.position.y = 0.18; fuel2.rotation.y = Math.PI / 2; G.add(fuel2);
+  return G;
+}
 const LANTERNS = [];
 function lantern(z, side, launch, k) {
   const [x, zz] = tPt(z, side * (2.15 + rnd() * 0.25)), col = C.lantern[k % C.lantern.length], wish = WISHES[k % WISHES.length], s = 0.85 + rnd() * 0.3;
-  const node = prismFold(plan(0.95, 0.95), { h: 1.35, roof: 'flat', paper: H.paper, seed: 7800 + k * 7, center: true, paints: { wall: paintLantern(col, wish), roof: paintLantern(col, '') }, print: { pxPerUnit: 44 } });
+  const node = skyLantern(k);
   node.scale.setScalar(s);
-  const h = popup(null, null, { node, height: 1.35, x, z: zz, yaw: rnd() * 1.5 });
+  const h = popup(null, null, { node, height: (LH + DOME) * s, x, z: zz, yaw: rnd() * 1.5 });
   H.glowing(h.group);
   LANTERNS.push({ h, x, z: zz, side, launch, rise: 1.5 + rnd() * 0.5, phase: rnd() * 6.28, y0: h.group.position.y + 1.1 });
   READY.push(h);
