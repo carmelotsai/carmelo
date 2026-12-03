@@ -22,8 +22,8 @@ const C = { floor: '#6f7d5e', moss: '#6e8a4e', mossLight: '#86a060', earth: '#8a
 const tX = (z) => -2 + z * 0.18 + Math.sin(z * 0.09) * 3.0 + Math.sin(z * 0.05 + 1) * 2.0;
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
 const ENGINE_Z = -20, LEN = 11, SIGN_Z = 8;
-const LAKE = { x: tX(-30) + 11.5, z: -30, rx: 7, rz: 5 };            // 翠峰湖 Cuifeng Lake, behind the oncoming train in shot A
-const inLake = (x, z, m = 1.45) => ((x - LAKE.x) / (LAKE.rx * m)) ** 2 + ((z - LAKE.z) / (LAKE.rz * m)) ** 2 < 1;
+const LAKE = { x: 6.5, z: -15, rx: 6.2, rz: 4.6 };                 // 翠峰湖 Cuifeng Lake: opens up beside the line behind the train in shot B
+const inLake = (x, z, m = 1.6) => ((x - LAKE.x) / (LAKE.rx * m)) ** 2 + ((z - LAKE.z) / (LAKE.rz * m)) ** 2 < 1;
 const BONG_SIDE = 4.3;                                                 // the 蹦蹦車's narrow line beside the main one
 const onBong = (x, z) => { const o = x - tX(z); return o > BONG_SIDE - 1.7 && o < BONG_SIDE + 1.7; };
 
@@ -119,7 +119,7 @@ for (let gz = -76; gz <= 32; gz += 2.2) for (let gx = -30; gx <= 30; gx += 2.2) 
 }
 { const [x, z] = tPt(SIGN_Z, SIGN_SIDE); K.stationSign('太平山', 'Taipingshan', x, z, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', x, z, signYaw, 4.6 * 1.25, 0.4); }
 // 翠峰湖's name board on the near shore, turned to the shot-A camera
-{ const x = LAKE.x - LAKE.rx * 0.2, z = LAKE.z + LAKE.rz + 0.8; K.stationSign('翠峰湖', 'Cuifeng Lake', x, z, { yaw: tDir(-18) - 0.42, scale: 0.8, seed: 9300 }); }
+{ const x = LAKE.x - 0.72 * LAKE.rx * 0.75, z = LAKE.z + 0.69 * LAKE.rx * 0.75; K.stationSign('翠峰湖', 'Cuifeng Lake', x, z, { yaw: tDir(-7) - Math.PI / 2 + 0.36, scale: 0.9, seed: 9300 }); }
 // 太平山莊, the mountain lodge: a long wooden house with a green roof, the backdrop of the station board
 { const [bx, bz] = tPt(SIGN_Z, -1.8), x = bx - Math.sin(signYaw) * 12, z = bz - Math.cos(signYaw) * 12, yaw = tDir(z);
   const paintLodge = (P) => { const { box } = P; feltBase(P, '#c9b48e', 0.08); P.layer((g) => { g.fillStyle = '#7a5a3a'; for (let k = 0; k < 5; k++) D.rect(g, box.x0 + box.w * (0.08 + k * 0.18), box.y0 + box.h * 0.35, box.w * 0.1, box.h * 0.32, box.w * 0.01); g.fillStyle = '#ffd890'; for (let k = 0; k < 5; k++) D.rect(g, box.x0 + box.w * (0.095 + k * 0.18), box.y0 + box.h * 0.38, box.w * 0.07, box.h * 0.26, box.w * 0.01); }, '#7a5a3a', { lip: 0.8 }); P.marks('stripe', { color: '#8a7050', alpha: 0.25, size: 0.06 }); P.innerShade('#2a2a1e', { alpha: 0.26, blurPx: 8 }); };

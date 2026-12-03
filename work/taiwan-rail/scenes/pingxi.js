@@ -110,18 +110,20 @@ const paintLantern = (col, wish) => (P) => {
 };
 const LANTERNS = [];
 function lantern(z, side, launch, k) {
-  const [x, zz] = tPt(z, side * (2.9 + rnd() * 0.6)), col = C.lantern[k % C.lantern.length], wish = WISHES[k % WISHES.length], s = 0.85 + rnd() * 0.3;
+  const [x, zz] = tPt(z, side * (2.15 + rnd() * 0.25)), col = C.lantern[k % C.lantern.length], wish = WISHES[k % WISHES.length], s = 0.85 + rnd() * 0.3;
   const node = prismFold(plan(0.95, 0.95), { h: 1.35, roof: 'flat', paper: H.paper, seed: 7800 + k * 7, center: true, paints: { wall: paintLantern(col, wish), roof: paintLantern(col, '') }, print: { pxPerUnit: 44 } });
   node.scale.setScalar(s);
   const h = popup(null, null, { node, height: 1.35, x, z: zz, yaw: rnd() * 1.5 });
   H.glowing(h.group);
-  LANTERNS.push({ h, x, z: zz, side, launch, rise: 1.0 + rnd() * 0.5, phase: rnd() * 6.28, y0: h.group.position.y + 1.1 });
+  LANTERNS.push({ h, x, z: zz, side, launch, rise: 1.5 + rnd() * 0.5, phase: rnd() * 6.28, y0: h.group.position.y + 1.1 });
   READY.push(h);
 }
 const placeLanterns = (t) => {
   for (const L of LANTERNS) {
-    const a = Math.max(0, t - L.launch);                                // held at shoulder height until let go, then up
-    L.h.group.position.set(L.x + L.side * Math.cos(pDir(L.z)) * a * 0.12 + Math.sin(a * 0.9 + L.phase) * 0.25 * Math.min(1, a), L.y0 + L.rise * a, L.z + Math.cos(a * 0.7 + L.phase) * 0.2 * Math.min(1, a));
+    const a = Math.max(0, t - L.launch), lift = L.rise * a;            // held at shoulder height until let go, then straight up between the
+    const free = Math.min(1, Math.max(0, (lift - 4.5) / 3));           // shopfronts and the train; only once clear of the roofs do they drift
+    const sway = Math.sin(a * 0.9 + L.phase) * (0.06 + 0.3 * free), inward = -L.side * Math.min(1.6, Math.max(0, lift - 5) * 0.12);
+    const yt = pDir(L.z); L.h.group.position.set(L.x + (inward + sway) * Math.cos(yt), L.y0 + lift, L.z - (inward + sway) * Math.sin(yt) + Math.cos(a * 0.7 + L.phase) * 0.25 * free);
   }
 };
 
