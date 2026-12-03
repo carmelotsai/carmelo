@@ -21,13 +21,14 @@ import { polarCameraPos, checkContinuity } from 'papercraft/lib/paper-motion.js'
 const C = { floor: '#6d7a52', moss: '#7d8a5a', cypress: '#4e6a4a', trunk: '#8a5a3c', cloud: '#ffffff', cloudB: '#fcf1e2', peak: '#7d8cc0', peakB: '#a2acd0', sun: '#ffd27a', wood: '#9a6a42', roof: '#7a3a2a', ballast: '#bdb39e' };
 const tX = (z) => -3 + z * 0.15 + Math.sin(z * 0.07 + 0.8) * 2.6;
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
-const EDGE = (z) => tX(z) + 7.5 + Math.sin(z * 0.17) * 1.0;          // the ridge edge on the +x side; clouds beyond
+const EDGE = (z) => tX(z) + (z > 30 ? 7.5 - Math.min(3.5, (z - 30) * 0.2) : 7.5) + Math.sin(z * 0.17) * 1.0;          // the ridge edge on the +x side; clouds beyond
+const LEDGE = (z) => tX(z) - (z < 34 ? 30 : Math.max(4.5, 30 - (z - 34) * 1.4)) - Math.sin(z * 0.21) * 0.8;   // north of the station the -x side falls away too
 const ENGINE_Z = -8, LEN = 7.5, SIGN_Z = 6;
 
-const SUNRISE = { ...MOODS.golden, dir: [-0.7, 0.55, 0.45], post: { ...MOODS.golden.post, haze: '#f6dcc0', hazeStart: 20, hazeEnd: 90, hazeAmount: 0.45, vignette: 0.1, vignetteColor: '#3a2418' } };
+const SUNRISE = { ...MOODS.golden, dir: [0.6, 0.55, -0.5], post: { ...MOODS.golden.post, haze: '#f6dcc0', hazeStart: 20, hazeEnd: 90, hazeAmount: 0.45, vignette: 0.1, vignetteColor: '#3a2418' } };
 const H = createHarness({
   ground: C.floor, stock: '#f6efe2',
-  bounds: { x0: -60, x1: 90, z0: -80, z1: 36 },
+  bounds: { x0: -60, x1: 90, z0: -80, z1: 100 },
   view: { yaw: 197, pitch: 46, dist: 60, target: [tX(-10), 2, -10] },
   moods: { ...MOODS, sunrise: SUNRISE }, mood: 'sunrise',
   lens: { ao: 1.5, aoRadius: 1.8, aoTint: '#3a2a20', contrast: 1.1, shadowLift: 0.02 },
@@ -43,13 +44,17 @@ let rnd = P2.rng(6611);
 H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn, band, ribbon, drifts }) => {
   washes([C.floor, C.moss, '#66744c', C.floor, '#7a8456']);
   torn(band(tX, () => 2.3), C.ballast, 'rgba(248,240,226,0.5)');
-  const beyond = (off, col, fringe) => { const pts = []; for (let z = -80; z <= 36; z += 1) pts.push([EDGE(z) + off, z]); pts.push([90, 36], [90, -80]); torn(pts, col, fringe); };
+  const beyond = (off, col, fringe) => { const pts = []; for (let z = -80; z <= 100; z += 1) pts.push([EDGE(z) + off, z]); pts.push([90, 100], [90, -80]); torn(pts, col, fringe); };
+  // north of the station the ridge narrows to a spine along the line: the cloud sea opens on the left too
+  const left = (off, col, fringe) => { const pts = [[-60, 34]]; for (let z = 34; z <= 100; z += 1) pts.push([LEDGE(z) - off, z]); pts.push([-60, 100]); torn(pts, col, fringe); };
   beyond(0, '#8a7a62', 'rgba(0,0,0,0)');                                // the cliff lip
   beyond(1.2, C.cloudB, 'rgba(255,250,240,0.7)');                       // the cloud sea, warm in the sun
   beyond(9, C.cloud, 'rgba(255,252,246,0.6)');
+  left(0, '#8a7a62', 'rgba(0,0,0,0)'); left(1.2, C.cloudB, 'rgba(255,250,240,0.7)'); left(8, C.cloud, 'rgba(255,252,246,0.6)');
+  for (let k = 0; k < 260; k++) { const z = 40 + gr() * 60, x = -60 + gr() * 150; if (x > LEDGE(z) - 1 && x < EDGE(z) + 1) continue; g.fillStyle = P2.rgba(gr() < 0.5 ? '#ffffff' : '#f6dcb8', 0.55); g.beginPath(); g.arc(X(x), Z(z), (0.6 + gr() * 1.6) * ppu, 0, 7); g.fill(); }
   for (let k = 0; k < 360; k++) { const z = -80 + gr() * 116, x = EDGE(z) + 2 + gr() * 60, r = (0.6 + gr() * 1.6) * ppu;   // soft cloud billows
     g.fillStyle = P2.rgba(gr() < 0.5 ? '#ffffff' : '#f6dcb8', 0.55); g.beginPath(); g.arc(X(x), Z(z), r, 0, 7); g.fill(); }
-  for (let z = -80; z < 36; z += 0.95) { const a = tDir(z); g.save(); g.translate(X(tX(z)), Z(z)); g.rotate(-a); g.fillStyle = P2.rgba('#5e4a36', 0.85); g.fillRect(-1.15 * ppu, -0.19 * ppu, 2.3 * ppu, 0.38 * ppu); g.restore(); }
+  for (let z = -80; z < 100; z += 0.95) { const a = tDir(z); g.save(); g.translate(X(tX(z)), Z(z)); g.rotate(-a); g.fillStyle = P2.rgba('#5e4a36', 0.85); g.fillRect(-1.15 * ppu, -0.19 * ppu, 2.3 * ppu, 0.38 * ppu); g.restore(); }
   for (const s of [-1, 1]) { ribbon((z) => tX(z) + s * 0.62, 0.16, P2.rgba('#4f4c48', 0.9), undefined, undefined, 0.02); ribbon((z) => tX(z) + s * 0.62 - 0.03, 0.06, P2.rgba('#e6d6c0', 0.85), undefined, undefined, 0.02); }
   drifts((x, y) => { if (gr() < 0.6) { g.fillStyle = P2.rgba(gr() < 0.5 ? '#8a9a5e' : '#5d6a44', 0.7); g.beginPath(); g.ellipse(x, y, 2.4, 1.4, gr() * 3, 0, 7); g.fill(); } else { g.strokeStyle = P2.rgba('#8a6a48', 0.6); g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 4, y + (gr() - 0.5) * 3); g.stroke(); } }, { n: 4500, inside: 0.4 });
 });
@@ -75,12 +80,16 @@ const SIGHT = (() => { const [sx, sz] = tPt(SIGN_Z, -1.8); return { x0: sx, z0: 
 const inSight = (x, z) => { const { x0, z0, x1, z1 } = SIGHT, dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) < 6.5; };
 
 // the far horizon beyond the cloud sea: blue peaks in two layers, the sun disc between them, cloud banks in front
-const SUN = (() => { const [x, z] = [EDGE(-44) + 40, -44]; const pts = []; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; pts.push([Math.cos(a) * 5, 5 + Math.sin(a) * 5]); }
-  const h = popup(pts, (P) => { feltBase(P, C.sun, 0.04); P.layer((g) => { const { box } = P; g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.34, 0, 7); g.fill(); }, '#fff2c8', { lip: 0.4 }); P.glow((g) => { const { box } = P; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.48, 0, 7); g.fill(); }); }, { x, z, yaw: Math.PI + 0.3 });
-  return { h, y0: h.group.position.y }; })();
+const SUN = (() => { const [x, z] = [tX(92) + 24, 92]; const pts = []; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; pts.push([Math.cos(a) * 5, 5 + Math.sin(a) * 5]); }
+  const h = popup(pts, (P) => { feltBase(P, C.sun, 0.04); P.layer((g) => { const { box } = P; g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.34, 0, 7); g.fill(); }, '#fff2c8', { lip: 0.4 }); P.glow((g) => { const { box } = P; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.48, 0, 7); g.fill(); }); }, { x, z, yaw: Math.PI + 0.3, scale: 1.7 });
+  K.STANDING.push(h); return { h, y0: h.group.position.y }; })();
 for (const [off, z, w, hgt, col, seed] of [[60, -46, 46, 11, C.peak, 3], [58, -6, 50, 10, C.peak, 5], [62, 22, 40, 9, C.peak, 7], [44, -40, 38, 7, C.peakB, 9], [42, -2, 44, 6.5, C.peakB, 11], [46, 26, 34, 6, C.peakB, 13]]) {
   popup(ridgePts(w, hgt, 22, seed), peaks(col, seed), { x: EDGE(z) + off, z, yaw: Math.PI + 0.3, solid: 0 }); }
+for (const [dx, z, w, hgt, col, seed] of [[-30, 96, 50, 13, C.peak, 21], [26, 97, 56, 15, C.peak, 23], [-4, 88, 44, 8, C.peakB, 25], [40, 86, 40, 9, C.peakB, 27]]) {
+  K.STANDING.push(popup(ridgePts(w, hgt, 22, seed), peaks(col, seed), { x: tX(z) + dx, z, yaw: Math.PI + 0.3, solid: 0, res: 0.6 })); }
 const CLOUDS = [];
+for (let k = 0; k < 8; k++) { rnd = P2.rng(1900 + k); const z = 52 + k * 4.5, side = k % 2 ? 1 : -1, x = tX(z) + side * (9 + rnd() * 14), w = 10 + rnd() * 8, hh = 2 + rnd() * 1.6;
+  const h = popup(cloudPts(w, hh, 1900 + k), cloudBank(k % 2 ? C.cloud : C.cloudB), { x, z, yaw: Math.PI + 0.3 + (rnd() - 0.5) * 0.3, solid: 0 }); K.STANDING.push(h); CLOUDS.push({ h, x0: h.group.position.x, ph: rnd() * 6.28 }); }
 for (let k = 0; k < 14; k++) { rnd = P2.rng(900 + k); const z = -74 + k * 7.6 + (rnd() - 0.5) * 4, off = 6 + (k % 3) * 9 + rnd() * 4, w = 9 + rnd() * 7, hh = 1.8 + rnd() * 1.4;
   const h = popup(cloudPts(w, hh, 900 + k), cloudBank(k % 2 ? C.cloud : C.cloudB), { x: EDGE(z) + off, z, yaw: Math.PI + 0.3 + (rnd() - 0.5) * 0.4, solid: 0 });
   CLOUDS.push({ h, x0: h.group.position.x, ph: rnd() * 6.28 }); }
@@ -120,8 +129,8 @@ function giant(z, side, ht, r, seed) {
 const [gx, gz] = giant(-36, 4.8, 24, 1.7, 7001);                      // 阿里山神木
 giant(-22, 5.1, 19, 1.3, 7002);
 giant(-50, 5.0, 21, 1.5, 7003);
-giant(-28, -7.5, 17, 1.2, 7004);
-giant(-44, -8.5, 20, 1.4, 7005);
+giant(-64, -7.5, 17, 1.2, 7004);
+giant(-74, -8.5, 20, 1.4, 7005);
 K.stationSign('神木', 'Sacred Tree', gx - 2.6, gz + 2.2, { yaw: tDir(-36) - 1.3, scale: 0.6, seed: 9400 });
 // the cypress forest on the land side, thinning near the line; a few on the ridge lip
 const SPEED = 2.8, OFF = 0.3, DIST = 40, PITCH = 38;
@@ -150,8 +159,8 @@ const STEAM = K.makeSteam(ENG, ENGINE_Z, trainS, { wind: [-1.1, -0.2] });
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 const CUTS = [3.5, 99];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; const zf = z + 10; return { tgt: [tX(zf), 2.0, zf], azim: tDir(zf) + Math.PI + 0.32 - 0.1 * u, pitchDeg: 44 - 3 * u, dist: 72 - 10 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; const zf = z + 3; return { tgt: [tX(zf), 2.2, zf], azim: tDir(zf) + Math.PI + 0.3 - 0.08 * u, pitchDeg: 40, dist: 42, deep: false }; }
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; const zf = z + 10; return { tgt: [tX(zf) - 1.5, 5.0, zf + 9], azim: tDir(zf) + Math.PI + 0.3 - 0.08 * u, pitchDeg: 20 - 2 * u, dist: 58 - 6 * u, deep: true }; }
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; const zf = z + 3; return { tgt: [tX(zf) + 1, 3.4, zf + 2], azim: tDir(zf) + Math.PI + 0.28 - 0.06 * u, pitchDeg: 22, dist: 42, deep: false }; }
   const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx + 2.5, 3.4, sz - 2.5], azim: signYaw, pitchDeg: 24 - 4 * u, dist: 36 + 6 * u, deep: false };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
