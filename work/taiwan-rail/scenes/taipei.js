@@ -124,6 +124,6 @@ const trainS = K.motion({ speed: 3.2, accel: 50, start: 0 });
 const CUTS = [3.5];
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t); return { tgt: [10, 22 - 4 * u, z + 16], azim: -0.58 + 0.08 * u, pitchDeg: 13 - 2 * u, dist: 112 - 10 * u, deep: true }; }
-  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 1; return { tgt: [0.5, 3.4, z], azim: -Math.PI / 2 + 0.32 - 0.1 * u, pitchDeg: 9 + 2 * u, dist: 30, deep: false };
+  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 1; return { tgt: [0.5, 3.4, z], azim: -Math.PI / 2 + 0.32 - 0.1 * u, pitchDeg: 9 + 2 * u, dist: 30, deep: true };
 };
 runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: null, life, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 50, start: 0.05, dur: 2.2 } });

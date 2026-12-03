@@ -176,11 +176,15 @@ const shot = (t) => {
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
 const check = checkContinuity(cam, { duration: LEN, fps: 30, cuts: CUTS });
 if (!check.ok) console.warn('papercraft: the camera path jumps', check.issues);
+let L0 = null, deepNow = null;
 H.setCameraController((t, dt, ctx) => {
   K.placeTrain(trainS(t)); placeBong(t);
   const c = cam(t);
   ctx.target.set(...c.tgt); ctx.camera.position.set(...c.pos); ctx.camera.lookAt(ctx.target);
   ctx.setFocus(...c.tgt); ctx.fitShadow(ctx.lights, ctx.target);
+  if (!L0) L0 = { focusBand: ctx.post.o.focusBand, ramp: ctx.post.o.ramp, maxBlur: ctx.post.o.maxBlur };
+  const deep = t >= CUTS[0];                                                           // the close shot: the lighter blur
+  if (deepNow !== deep) { Object.assign(ctx.post.o, deep ? { focusBand: 0.48, ramp: 0.42, maxBlur: 10 } : L0); ctx.post.apply?.(); deepNow = deep; }
   STEAM.update(t, ctx.camera);
 });
 life.reset(H.target);

@@ -132,6 +132,6 @@ life.flock({ size: 5, every: 6, height: 13, colors: ['#3a3040', '#4a3a44'] });
 const CUTS = [3.5];
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [3, 4, z + 12], azim: Math.PI + 0.3 - 0.1 * u, pitchDeg: 44 - 4 * u, dist: 80 - 8 * u, deep: true }; }
-  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [0, 5.6, z + 4], azim: Math.PI + 0.32 - 0.08 * u, pitchDeg: 36, dist: 40, deep: false };
+  const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) - 2; return { tgt: [0, 5.6, z + 4], azim: Math.PI + 0.32 - 0.08 * u, pitchDeg: 36, dist: 40, deep: true };
 };
 runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: { wind: [-1.1, -0.2] }, life, reveal: { z0: ENGINE_Z - 20, z1: ENGINE_Z + 50, start: 0.05, dur: 2.2 } });

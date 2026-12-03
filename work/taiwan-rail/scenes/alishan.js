@@ -160,8 +160,8 @@ const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))
 const CUTS = [3.5, 99];
 const shot = (t) => {
   if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = ENGINE_Z + trainS(t) - 4; const zf = z + 10; return { tgt: [tX(zf) - 1.5, 5.0, zf + 9], azim: tDir(zf) + Math.PI + 0.3 - 0.08 * u, pitchDeg: 20 - 2 * u, dist: 58 - 6 * u, deep: true }; }
-  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; const zf = z + 3; return { tgt: [tX(zf) + 1, 3.4, zf + 2], azim: tDir(zf) + Math.PI + 0.28 - 0.06 * u, pitchDeg: 22, dist: 42, deep: false }; }
-  const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx + 2.5, 3.4, sz - 2.5], azim: signYaw, pitchDeg: 24 - 4 * u, dist: 36 + 6 * u, deep: false };
+  if (t < CUTS[1]) { const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t) + 0.3; const zf = z + 3; return { tgt: [tX(zf) + 1, 3.4, zf + 2], azim: tDir(zf) + Math.PI + 0.28 - 0.06 * u, pitchDeg: 22, dist: 42, deep: true }; }
+  const u = ease(CUTS[1], LEN, t), [sx, sz] = tPt(SIGN_Z, -1.8); return { tgt: [sx + 2.5, 3.4, sz - 2.5], azim: signYaw, pitchDeg: 24 - 4 * u, dist: 36 + 6 * u, deep: true };
 };
 const cam = (t) => { const c = shot(t); return { ...c, yaw: c.azim, pos: polarCameraPos({ target: c.tgt, azim: c.azim, pitchDeg: c.pitchDeg, dist: c.dist, time: t }) }; };
 const check = checkContinuity(cam, { duration: LEN, fps: 30, cuts: CUTS });
