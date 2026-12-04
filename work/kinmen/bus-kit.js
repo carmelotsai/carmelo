@@ -122,15 +122,18 @@ export function createBusKit(H, line) {
   }
 
   // ---- the wind lion god: a standing stone lion in a red cape, guarding the village from the north wind ---------------
-  const lionPts = P2.fromDrawing((g) => { D.rect(g, -0.75, 0, 1.5, 0.35, 0.06); D.ell(g, 0, 1.25, 0.62, 0.95); D.ell(g, 0, 2.45, 0.78, 0.7); D.ell(g, -0.55, 2.95, 0.22, 0.22); D.ell(g, 0.55, 2.95, 0.22, 0.22); }, { w: 2.0, h: 3.4, name: 'wind lion' });
+  const lionPts = P2.fromDrawing((g) => { D.rect(g, -0.75, 0, 1.5, 0.3, 0.06); D.rect(g, -0.55, 0.25, 0.4, 0.6, 0.1); D.rect(g, 0.15, 0.25, 0.4, 0.6, 0.1); D.ell(g, 0, 1.35, 0.66, 0.75);
+    D.ell(g, 0, 2.6, 0.82, 0.78); for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; D.ell(g, Math.cos(a) * 0.86, 2.6 + Math.sin(a) * 0.82, 0.24, 0.24); } }, { w: 2.4, h: 3.8, name: 'wind lion' });
   const paintLion = (P) => {
-    const { box } = P, cx = 0, u = box.h / 3.3;
+    const { box } = P, cx = 0, hy = box.y0 + 2.6, s = 1;
     feltBase(P, KC.lionStone, 0.1); P.marks('dab', { color: P2.shade(KC.lionStone, -0.25), alpha: 0.4, size: 0.05, density: 0.7 });
-    P.layer((g) => { g.fillStyle = KC.cape; g.beginPath(); g.moveTo(cx - u * 0.55, box.y0 + u * 1.95); g.quadraticCurveTo(cx, box.y0 + u * 1.75, cx + u * 0.55, box.y0 + u * 1.95); g.lineTo(cx + u * 0.62, box.y0 + u * 0.6); g.quadraticCurveTo(cx, box.y0 + u * 0.45, cx - u * 0.62, box.y0 + u * 0.6); g.closePath(); g.fill(); }, KC.cape, { lip: 1 });   // the red cape
-    P.layer((g) => { g.fillStyle = P2.shade(KC.lionStone, -0.2); for (let k = 0; k < 9; k++) { const a = Math.PI * (0.1 + k * 0.1); g.beginPath(); g.arc(cx + Math.cos(a) * u * 0.62, box.y0 + u * 2.4 + Math.sin(a) * u * 0.5, u * 0.14, 0, 7); g.fill(); } }, P2.shade(KC.lionStone, -0.2), { lip: 0.8 });   // the curly mane
-    P.layer((g) => { g.fillStyle = '#2a2420'; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * u * 0.25, box.y0 + u * 2.5, u * 0.09, 0, 7); g.fill(); } g.fillRect(cx - u * 0.28, box.y0 + u * 2.1, u * 0.56, u * 0.1); }, '#2a2420', { lip: 0.6 });   // eyes and the wide mouth
-    P.layer((g) => { g.fillStyle = '#f4ecd8'; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * u * 0.25, box.y0 + u * 2.52, u * 0.04, 0, 7); g.fill(); } }, '#f4ecd8', { lip: 0.3 });
-    P.layer((g) => { g.fillStyle = '#e8c84a'; g.beginPath(); g.arc(cx, box.y0 + u * 1.7, u * 0.09, 0, 7); g.fill(); }, '#e8c84a', { lip: 0.5 });   // the cape's knot
+    P.layer((g) => { g.fillStyle = P2.shade(KC.lionStone, -0.18); for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; g.beginPath(); g.arc(cx + Math.cos(a) * 0.86, hy + Math.sin(a) * 0.82, 0.2, 0, 7); g.fill(); } }, P2.shade(KC.lionStone, -0.18), { lip: 0.9 });   // the curled mane
+    P.layer((g) => { g.fillStyle = P2.shade(KC.lionStone, 0.1); g.beginPath(); g.ellipse(cx, hy, 0.7, 0.66, 0, 0, 7); g.fill(); }, P2.shade(KC.lionStone, 0.1), { lip: 0.8 });   // the face
+    P.layer((g) => { g.fillStyle = KC.cape; g.beginPath(); g.moveTo(cx - 0.7, box.y0 + 1.95); g.quadraticCurveTo(cx, box.y0 + 1.75, cx + 0.7, box.y0 + 1.95); g.lineTo(cx + 0.66, box.y0 + 0.95); g.quadraticCurveTo(cx, box.y0 + 0.75, cx - 0.66, box.y0 + 0.95); g.closePath(); g.fill(); }, KC.cape, { lip: 1 });   // the red cape
+    P.layer((g) => { g.fillStyle = '#f4ecd8'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx + sx * 0.28, hy + 0.2, 0.16, 0, 7); g.fill(); } g.fillStyle = '#f4ecd8'; g.beginPath(); g.ellipse(cx, hy - 0.32, 0.42, 0.18, 0, 0, 7); g.fill(); }, '#f4ecd8', { lip: 0.6 });   // goggle eyes, the open mouth's teeth
+    P.layer((g) => { g.fillStyle = '#2a2420'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx + sx * 0.26, hy + 0.18, 0.08, 0, 7); g.fill(); g.fillRect(cx + sx * 0.28 - 0.18, hy + 0.4, 0.36, 0.07); } g.beginPath(); g.ellipse(cx, hy - 0.04, 0.16, 0.1, 0, 0, 7); g.fill(); }, '#2a2420', { lip: 0.6 });   // pupils, brows, the broad nose
+    P.layer((g) => { g.fillStyle = '#9a2a20'; g.beginPath(); g.ellipse(cx, hy - 0.32, 0.32, 0.1, 0, 0, 7); g.fill(); }, '#9a2a20', { lip: 0.4 });   // the mouth, red inside the teeth
+    P.layer((g) => { g.fillStyle = '#e8c84a'; g.beginPath(); g.arc(cx, box.y0 + 1.82, 0.1, 0, 7); g.fill(); }, '#e8c84a', { lip: 0.5 });
     P.innerShade('#3a342a', { alpha: 0.3, blurPx: 6 });
   };
 
