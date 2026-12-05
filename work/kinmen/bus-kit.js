@@ -8,8 +8,8 @@ import { boxFold } from 'papercraft/lib/paperkit-3d.js';
 import { createRailKit } from './rail-kit.js';
 
 export const KC = {
-  busCream: '#f1e8d2', busGreen: '#3f7a5a', busGreenDeep: '#2c5a42', busRed: '#c8452e', glass: '#3e4c58', tyre: '#2a2826',
-  brick: '#b5523a', brickDeep: '#8a3a28', tile: '#a8402c', granite: '#cfc8ba', graniteDeep: '#9a9284', lime: '#efe8da',
+  busWhite: '#f4f4f0', busBlue: '#2f5fc4', busNavy: '#1f3684', busSky: '#9cc6ea', busCream: '#f1e8d2', busGreen: '#3f7a5a', glass: '#3e4c58', tyre: '#2a2826',
+  brick: '#c8643f', brickDeep: '#8a3a24', tile: '#b4573a', granite: '#d6caae', graniteDeep: '#9a9284', lime: '#efe8da',
   casuarina: '#4f6450', casuarinaDeep: '#3a4c3c', asphalt: '#6e6c68', lionStone: '#b9b2a4', cape: '#c8322a',
 };
 
@@ -18,44 +18,48 @@ export function createBusKit(H, line) {
   const { D, feltBase, card, standing, plan, disc, popup, tPt } = K;
   const { x: tX, dir: tDir } = line;
 
-  // ---- the island bus: a cream body with a green belt, a window row, the destination board lit up front -----------
+  // ---- the island bus (金門縣公車): a white body in blue waves, a dark window band, the LED board lit up front -----------
   const text = (g, str, cx, cy, fs, col, font = `bold ${fs}px 'WenQuanYi Zen Hei', sans-serif`, maxW = 1e9) => {
     g.save(); g.translate(cx, cy); g.scale(1, -1); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
     const w = g.measureText(str).width; g.scale(Math.min(1, maxW / w), 1); g.fillStyle = col; g.fillText(str, 0, 0); g.restore(); };
+  // the Kinmen bus livery: white body, a blue roof band, one long dark window band, and blue waves sweeping along the lower body
+  const wave = (g, box, y0, amp, ph, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(box.x0 - 1, box.y0 - 1); for (let i = 0; i <= 40; i++) { const t = i / 40; g.lineTo(box.x0 + box.w * t, box.y0 + box.h * (y0 + amp * Math.sin(Math.PI * 2 * (t * 0.9 + ph)))); } g.lineTo(box.x1 + 1, box.y0 - 1); g.closePath(); g.fill(); };
   const paintBusSide = (P) => {
     const { box } = P;
-    feltBase(P, KC.busCream, 0.06);
-    P.layer((g) => { g.fillStyle = KC.busGreen; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.18, box.w + 2, box.h * 0.2); }, KC.busGreen, { lip: 1 });            // the green belt
-    P.layer((g) => { g.fillStyle = KC.busRed; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.4, box.w + 2, box.h * 0.035); }, KC.busRed, { lip: 0.6 });              // a red pinstripe
-    P.layer((g) => { g.fillStyle = KC.glass; const n = 6; for (let i = 0; i < n; i++) D.rect(g, box.x0 + box.w * (0.06 + i * 0.148), box.y0 + box.h * 0.5, box.w * 0.13, box.h * 0.36, box.h * 0.04); }, KC.glass, { lip: 0.8 });   // windows
-    P.draw((g) => { g.fillStyle = P2.rgba('#e6eef4', 0.45); for (let i = 0; i < 6; i++) D.rect(g, box.x0 + box.w * (0.075 + i * 0.148), box.y0 + box.h * 0.76, box.w * 0.04, box.h * 0.06, box.h * 0.02); });   // glints
-    P.layer((g) => { g.fillStyle = KC.busGreenDeep; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.07 + 1); }, KC.busGreenDeep, { lip: 0.8 });          // the skirt
-    P.draw((g) => text(g, '金門公車', box.x0 + box.w * 0.5, box.y0 + box.h * 0.28, box.h * 0.12, KC.busCream));
-    P.innerShade('#2a2a24', { alpha: 0.26, blurPx: 7 });
+    feltBase(P, KC.busWhite, 0.05);
+    P.layer((g) => wave(g, box, 0.34, 0.08, 0.1, KC.busSky), KC.busSky, { lip: 1 });                                                 // the pale-blue wave
+    P.layer((g) => wave(g, box, 0.2, 0.09, 0.35, KC.busBlue), KC.busBlue, { lip: 1 });                                               // the deep-blue wave under it
+    P.layer((g) => { g.fillStyle = KC.busNavy; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.06 + 1); }, KC.busNavy, { lip: 0.8 });   // the skirt
+    P.layer((g) => { g.fillStyle = KC.busBlue; g.fillRect(box.x0 - 1, box.y1 - box.h * 0.1, box.w + 2, box.h * 0.1 + 1); }, KC.busBlue, { lip: 1 });   // the blue roof band
+    P.layer((g) => { g.fillStyle = KC.glass; D.rect(g, box.x0 + box.w * 0.04, box.y0 + box.h * 0.48, box.w * 0.92, box.h * 0.38, box.h * 0.03); }, KC.glass, { lip: 0.8 });   // the window band
+    P.draw((g) => { g.fillStyle = P2.rgba(KC.busBlue, 0.9); for (let i = 1; i < 6; i++) g.fillRect(box.x0 + box.w * (0.04 + i * 0.153), box.y0 + box.h * 0.48, box.w * 0.008, box.h * 0.38); g.fillStyle = P2.rgba('#e6eef4', 0.4); for (let i = 0; i < 6; i++) g.fillRect(box.x0 + box.w * (0.07 + i * 0.153), box.y0 + box.h * 0.74, box.w * 0.035, box.h * 0.06); });   // pillars, glints
+    P.draw((g) => text(g, '金門公車', box.x0 + box.w * 0.5, box.y0 + box.h * 0.4, box.h * 0.09, KC.busNavy));
+    P.innerShade('#1a2238', { alpha: 0.22, blurPx: 7 });
   };
   const paintBusFront = (P) => {
     const { box } = P, cx = (box.x0 + box.x1) / 2;
-    feltBase(P, KC.busCream, 0.06);
-    P.layer((g) => { g.fillStyle = '#2a2a2a'; D.rect(g, box.x0 + box.w * 0.1, box.y0 + box.h * 0.83, box.w * 0.8, box.h * 0.13, box.h * 0.02); }, '#2a2a2a', { lip: 0.8 });   // destination board
-    P.draw((g) => text(g, '環島 金門', cx, box.y0 + box.h * 0.895, box.h * 0.085, '#ffb43a', undefined, box.w * 0.72));
-    P.layer((g) => { g.fillStyle = KC.glass; D.rect(g, box.x0 + box.w * 0.07, box.y0 + box.h * 0.42, box.w * 0.86, box.h * 0.38, box.h * 0.05); }, KC.glass, { lip: 0.8 });   // windscreen
-    P.draw((g) => { g.fillStyle = P2.rgba('#e6eef4', 0.4); g.beginPath(); g.moveTo(box.x0 + box.w * 0.15, box.y0 + box.h * 0.75); g.lineTo(box.x0 + box.w * 0.32, box.y0 + box.h * 0.75); g.lineTo(box.x0 + box.w * 0.22, box.y0 + box.h * 0.48); g.lineTo(box.x0 + box.w * 0.12, box.y0 + box.h * 0.48); g.fill(); });
-    P.layer((g) => { g.fillStyle = KC.busGreen; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.18, box.w + 2, box.h * 0.2); }, KC.busGreen, { lip: 1 });
-    P.layer((g) => { g.fillStyle = '#fff6d8'; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * box.w * 0.34, box.y0 + box.h * 0.27, box.h * 0.055, 0, 7); g.fill(); } }, '#fff6d8', { lip: 0.8 });   // headlamps
-    P.layer((g) => { g.fillStyle = '#d8d2c2'; D.rect(g, cx - box.w * 0.22, box.y0 + box.h * 0.22, box.w * 0.44, box.h * 0.1, box.h * 0.02); }, '#d8d2c2', { lip: 0.6 });   // grille
-    P.layer((g) => { g.fillStyle = '#3a3a38'; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.09 + 1); }, '#3a3a38', { lip: 0.8 });   // bumper
-    P.innerShade('#2a2a24', { alpha: 0.26, blurPx: 7 });
+    feltBase(P, KC.busWhite, 0.05);
+    P.layer((g) => { g.fillStyle = KC.busBlue; g.fillRect(box.x0 - 1, box.y1 - box.h * 0.08, box.w + 2, box.h * 0.08 + 1); }, KC.busBlue, { lip: 1 });
+    P.layer((g) => { g.fillStyle = '#1e2226'; D.rect(g, box.x0 + box.w * 0.05, box.y0 + box.h * 0.4, box.w * 0.9, box.h * 0.5, box.h * 0.05); }, '#1e2226', { lip: 0.8 });   // the tall black windscreen
+    P.layer((g) => { g.fillStyle = '#121416'; D.rect(g, box.x0 + box.w * 0.12, box.y0 + box.h * 0.8, box.w * 0.76, box.h * 0.08, box.h * 0.01); }, '#121416', { lip: 0.5 });
+    P.draw((g) => text(g, '環島 金門', cx, box.y0 + box.h * 0.84, box.h * 0.06, '#ffb43a', undefined, box.w * 0.7));   // the LED destination board
+    P.draw((g) => { g.fillStyle = P2.rgba('#e6eef4', 0.3); g.beginPath(); g.moveTo(box.x0 + box.w * 0.14, box.y0 + box.h * 0.76); g.lineTo(box.x0 + box.w * 0.3, box.y0 + box.h * 0.76); g.lineTo(box.x0 + box.w * 0.2, box.y0 + box.h * 0.46); g.lineTo(box.x0 + box.w * 0.1, box.y0 + box.h * 0.46); g.fill(); });
+    P.layer((g) => { g.fillStyle = KC.busBlue; g.beginPath(); g.moveTo(box.x0 - 1, box.y0 + box.h * 0.36); g.quadraticCurveTo(cx, box.y0 + box.h * 0.2, box.x1 + 1, box.y0 + box.h * 0.36); g.lineTo(box.x1 + 1, box.y0 + box.h * 0.3); g.quadraticCurveTo(cx, box.y0 + box.h * 0.12, box.x0 - 1, box.y0 + box.h * 0.3); g.closePath(); g.fill(); }, KC.busBlue, { lip: 0.8 });   // the blue smile
+    P.layer((g) => { g.fillStyle = '#fff6d8'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * box.w * 0.36, box.y0 + box.h * 0.17, box.w * 0.08, box.h * 0.035, 0, 0, 7); g.fill(); } }, '#fff6d8', { lip: 0.8 });   // headlamps
+    P.layer((g) => { g.fillStyle = '#e8e8e2'; D.rect(g, cx - box.w * 0.15, box.y0 + box.h * 0.05, box.w * 0.3, box.h * 0.06, box.h * 0.01); }, '#e8e8e2', { lip: 0.5 });   // the plate
+    P.layer((g) => { g.fillStyle = KC.busNavy; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.035 + 1); }, KC.busNavy, { lip: 0.8 });
+    P.innerShade('#1a2238', { alpha: 0.22, blurPx: 7 });
   };
   const paintBusRear = (P) => {
     const { box } = P, cx = (box.x0 + box.x1) / 2;
-    feltBase(P, KC.busCream, 0.06);
-    P.layer((g) => { g.fillStyle = KC.glass; D.rect(g, box.x0 + box.w * 0.15, box.y0 + box.h * 0.55, box.w * 0.7, box.h * 0.3, box.h * 0.04); }, KC.glass, { lip: 0.8 });
-    P.layer((g) => { g.fillStyle = KC.busGreen; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.18, box.w + 2, box.h * 0.2); }, KC.busGreen, { lip: 1 });
-    P.layer((g) => { g.fillStyle = '#e0402a'; for (const s of [-1, 1]) D.rect(g, cx + s * box.w * 0.36 - box.w * 0.05, box.y0 + box.h * 0.2, box.w * 0.1, box.h * 0.14, box.h * 0.02); }, '#e0402a', { lip: 0.8 });
-    P.layer((g) => { g.fillStyle = '#3a3a38'; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.09 + 1); }, '#3a3a38', { lip: 0.8 });
-    P.innerShade('#2a2a24', { alpha: 0.26, blurPx: 7 });
+    feltBase(P, KC.busWhite, 0.05);
+    P.layer((g) => { g.fillStyle = KC.busBlue; g.fillRect(box.x0 - 1, box.y1 - box.h * 0.1, box.w + 2, box.h * 0.1 + 1); g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.2 + 1); }, KC.busBlue, { lip: 1 });
+    P.layer((g) => { g.fillStyle = KC.glass; D.rect(g, box.x0 + box.w * 0.15, box.y0 + box.h * 0.55, box.w * 0.7, box.h * 0.28, box.h * 0.04); }, KC.glass, { lip: 0.8 });
+    P.layer((g) => { g.fillStyle = '#e0402a'; for (const s of [-1, 1]) D.rect(g, cx + s * box.w * 0.36 - box.w * 0.05, box.y0 + box.h * 0.24, box.w * 0.1, box.h * 0.14, box.h * 0.02); }, '#e0402a', { lip: 0.8 });
+    P.draw((g) => text(g, '金門公車', cx, box.y0 + box.h * 0.46, box.h * 0.07, KC.busNavy, undefined, box.w * 0.7));
+    P.innerShade('#1a2238', { alpha: 0.22, blurPx: 7 });
   };
-  const paintBusRoof = (P) => { const { box } = P; feltBase(P, '#e4dccb', 0.06); P.layer((g) => { g.fillStyle = '#cfc6b2'; for (let x = box.x0 + box.w * 0.1; x < box.x1; x += box.w * 0.2) g.fillRect(x, box.y0 - 1, box.w * 0.015, box.h + 2); }, '#cfc6b2', { lip: 0.5 }); P.innerShade('#2a2a24', { alpha: 0.22, blurPx: 7 }); };
+  const paintBusRoof = (P) => { const { box } = P; feltBase(P, '#e8eaee', 0.05); P.layer((g) => { g.fillStyle = KC.busBlue; g.fillRect(box.x0 - 1, box.y0 - 1, box.w * 0.12, box.h + 2); g.fillRect(box.x1 - box.w * 0.12, box.y0 - 1, box.w * 0.12 + 1, box.h + 2); }, KC.busBlue, { lip: 0.6 }); P.innerShade('#1a2238', { alpha: 0.2, blurPx: 7 }); };
   const paintTyre = (P) => { feltBase(P, KC.tyre, 0.06); P.layer((g) => { g.fillStyle = '#b8b4aa'; g.beginPath(); g.arc(0, P.box.y0 + P.box.h / 2, P.box.h * 0.22, 0, 7); g.fill(); }, '#b8b4aa', { lip: 0.6 }); };
   function bus(seed = 6100) {
     const G = new H.THREE.Group(), L = 8.4, W = 2.5, BODY_Y = 0.55, HGT = 2.9;
@@ -75,28 +79,40 @@ export function createBusKit(H, line) {
   }
 
   // ---- the Minnan house: red brick, a white granite plinth, a tiled gable roof and the swallowtail ridge ----------------
-  const paintBrick = (door = true) => (P) => {
-    const { box } = P, cx = (box.x0 + box.x1) / 2;
-    feltBase(P, KC.brick, 0.1);
-    P.draw((g) => { g.strokeStyle = P2.rgba('#e8c8a8', 0.35); g.lineWidth = Math.max(1.2 * P.px, box.h * 0.008); for (let y = box.y0 + box.h * 0.24; y < box.y1; y += box.h * 0.07) { g.beginPath(); g.moveTo(box.x0, y); g.lineTo(box.x1, y); g.stroke(); } });   // brick courses
-    P.layer((g) => { g.fillStyle = KC.granite; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.22 + 1); }, KC.granite, { lip: 0.8 });                 // the granite plinth
+  const paintBrick = (door = true, seed = 1) => (P) => {
+    const { box } = P, cx = (box.x0 + box.x1) / 2, q = P2.rng(seed);
+    feltBase(P, KC.brick, 0.08);
+    P.draw((g) => {                                                                                             // the brick bond: long red bricks, pale mortar
+      const ch = box.h * 0.055, cw = ch * 2.6; g.strokeStyle = P2.rgba('#f2dcc4', 0.75); g.lineWidth = Math.max(1.4 * P.px, ch * 0.12);
+      for (let r = 0, y = box.y0 + box.h * 0.3; y < box.y1; y += ch, r++) { g.beginPath(); g.moveTo(box.x0, y); g.lineTo(box.x1, y); g.stroke(); for (let x = box.x0 + (r % 2) * cw / 2; x < box.x1; x += cw) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + ch); g.stroke(); } }
+      g.fillStyle = P2.rgba('#9a3a22', 0.25); for (let k = 0; k < 60; k++) g.fillRect(box.x0 + box.w * q(), box.y0 + box.h * (0.3 + q() * 0.6), cw * 0.9, ch * 0.8);
+    });
+    P.layer((g) => { g.fillStyle = KC.granite; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.3 + 1); }, KC.granite, { lip: 0.8 });   // the granite plinth
+    P.draw((g) => { g.strokeStyle = P2.rgba('#8a7a5a', 0.5); g.lineWidth = Math.max(1.2 * P.px, box.h * 0.006); for (const fy of [0.1, 0.2]) { g.beginPath(); g.moveTo(box.x0, box.y0 + box.h * fy); g.lineTo(box.x1, box.y0 + box.h * fy); g.stroke(); } for (let x = box.x0 + box.w * 0.07, r = 0; x < box.x1; x += box.w * 0.13, r++) for (const fy of [0, 0.1, 0.2]) { const xx = x + (fy === 0.1 ? box.w * 0.06 : 0); g.beginPath(); g.moveTo(xx, box.y0 + box.h * fy); g.lineTo(xx, box.y0 + box.h * (fy + 0.1)); g.stroke(); } });   // the ashlar joints
     if (door) {
-      P.layer((g) => { g.fillStyle = KC.granite; D.rect(g, cx - box.w * 0.16, box.y0, box.w * 0.32, box.h * 0.82, box.w * 0.01); }, KC.granite, { lip: 0.8 });   // the stone door frame
-      P.layer((g) => { g.fillStyle = '#7a2a1e'; D.rect(g, cx - box.w * 0.11, box.y0, box.w * 0.22, box.h * 0.7, box.w * 0.01); }, '#7a2a1e', { lip: 0.6 });         // the door leaves
-      P.layer((g) => { g.fillStyle = '#e8c84a'; for (const s of [-1, 1]) g.fillRect(cx + s * box.w * 0.055 - box.w * 0.035, box.y0 + box.h * 0.36, box.w * 0.07, box.h * 0.2); }, '#e8c84a', { lip: 0.5 });   // door gods / couplets
-      P.layer((g) => { g.fillStyle = KC.granite; for (const s of [-1, 1]) D.rect(g, cx + s * box.w * 0.33 - box.w * 0.07, box.y0 + box.h * 0.38, box.w * 0.14, box.h * 0.22, box.w * 0.01); }, KC.granite, { lip: 0.7 });   // stone window frames
-      P.layer((g) => { g.fillStyle = '#4a2a20'; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) g.fillRect(cx + s * box.w * 0.33 - box.w * 0.05 + k * box.w * 0.028, box.y0 + box.h * 0.41, box.w * 0.012, box.h * 0.16); }, '#4a2a20', { lip: 0.4 });
+      P.layer((g) => { g.fillStyle = '#f2ede2'; g.fillRect(box.x0 - 1, box.y1 - box.h * 0.12, box.w + 2, box.h * 0.12 + 1); }, '#f2ede2', { lip: 0.8 });   // the plastered frieze under the eave
+      P.layer((g) => { const cols = ['#4a9aa8', '#3a6aa8', '#7ab09a']; for (let i = 0; i < 7; i++) { g.fillStyle = cols[i % 3]; g.fillRect(box.x0 + box.w * (0.03 + i * 0.138), box.y1 - box.h * 0.105, box.w * 0.11, box.h * 0.08); } }, '#4a9aa8', { lip: 0.6 });   // the painted panels
+      P.draw((g) => { g.fillStyle = P2.rgba('#f4ecd8', 0.8); for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(box.x0 + box.w * (0.085 + i * 0.138), box.y1 - box.h * 0.065, box.w * 0.03, box.h * 0.022, 0, 0, 7); g.fill(); } });
+      P.layer((g) => { g.fillStyle = KC.granite; D.rect(g, cx - box.w * 0.15, box.y0, box.w * 0.3, box.h * 0.8, box.w * 0.01); }, KC.granite, { lip: 0.8 });   // the stone door frame
+      P.layer((g) => { g.fillStyle = '#2a2a3a'; D.rect(g, cx - box.w * 0.1, box.y0 + box.h * 0.7, box.w * 0.2, box.h * 0.07, box.w * 0.005); }, '#2a2a3a', { lip: 0.5 });   // the name plaque
+      P.draw((g) => { g.fillStyle = '#e8c84a'; for (let k = 0; k < 4; k++) g.fillRect(cx - box.w * 0.08 + k * box.w * 0.043, box.y0 + box.h * 0.725, box.w * 0.025, box.h * 0.035); });
+      P.layer((g) => { g.fillStyle = q() < 0.6 ? '#e2b038' : '#7a2a1e'; D.rect(g, cx - box.w * 0.09, box.y0, box.w * 0.18, box.h * 0.64, box.w * 0.01); }, '#e2b038', { lip: 0.6 });   // the door leaves
+      P.draw((g) => { g.strokeStyle = P2.rgba('#5a3a1a', 0.7); g.lineWidth = Math.max(1.4 * P.px, box.w * 0.004); g.beginPath(); g.moveTo(cx, box.y0); g.lineTo(cx, box.y0 + box.h * 0.64); g.stroke(); g.fillStyle = '#c8322a'; for (const s of [-1, 1]) g.fillRect(cx + s * box.w * 0.045 - box.w * 0.02, box.y0 + box.h * 0.42, box.w * 0.04, box.h * 0.12); });   // the seam, red spring couplets
+      P.layer((g) => { g.fillStyle = KC.granite; for (const s of [-1, 1]) D.rect(g, cx + s * box.w * 0.33 - box.w * 0.07, box.y0 + box.h * 0.4, box.w * 0.14, box.h * 0.24, box.w * 0.01); }, KC.granite, { lip: 0.7 });   // the stone windows
+      P.layer((g) => { g.fillStyle = '#3a2a24'; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) g.fillRect(cx + s * box.w * 0.33 - box.w * 0.045 + k * box.w * 0.035, box.y0 + box.h * 0.43, box.w * 0.02, box.h * 0.18); }, '#3a2a24', { lip: 0.4 });   // their upright bars
     }
-    P.innerShade(KC.brickDeep, { alpha: 0.3, blurPx: 8 });
+    P.innerShade(KC.brickDeep, { alpha: 0.28, blurPx: 8 });
   };
-  const paintTile = (P) => { const { box } = P; feltBase(P, KC.tile, 0.1); P.layer((g) => { g.fillStyle = P2.shade(KC.tile, -0.18); for (let x = box.x0; x < box.x1; x += box.w * 0.035) g.fillRect(x, box.y0 - 1, box.w * 0.012, box.h + 2); }, P2.shade(KC.tile, -0.18), { lip: 0.6 }); P.innerShade('#3a140c', { alpha: 0.3, blurPx: 7 }); };
-  // the swallowtail ridge: a long strip that sweeps up and splits into two forked tails at each end
-  const ridgePts = (w) => P2.fromDrawing((g) => { const h = 0.32; D.poly(g, [[-w / 2 + 0.4, 0], [w / 2 - 0.4, 0], [w / 2 + 0.2, 0.55], [w / 2 + 0.55, 1.15], [w / 2 + 0.15, 0.95], [w / 2 + 0.2, 1.25], [w / 2 - 0.25, 0.75], [w / 2 - 0.6, h], [-w / 2 + 0.6, h], [-w / 2 + 0.25, 0.75], [-w / 2 - 0.2, 1.25], [-w / 2 - 0.15, 0.95], [-w / 2 - 0.55, 1.15], [-w / 2 - 0.2, 0.55]]); }, { w: w + 1.4, h: 1.4, name: 'swallowtail' });
-  const paintRidge = (P) => { feltBase(P, KC.tile, 0.12); P.layer((g) => { g.fillStyle = '#d8c8a8'; g.fillRect(P.box.x0 - 1, P.box.y0 - 1, P.box.w + 2, 0.08); }, '#d8c8a8', { lip: 0.5 }); P.innerShade('#3a140c', { alpha: 0.3, blurPx: 6 }); };
+  const paintTile = (P) => { const { box } = P; feltBase(P, KC.tile, 0.1); P.layer((g) => { g.fillStyle = P2.shade(KC.tile, -0.2); for (let x = box.x0; x < box.x1; x += box.w * 0.03) g.fillRect(x, box.y0 - 1, box.w * 0.011, box.h + 2); }, P2.shade(KC.tile, -0.2), { lip: 0.6 }); P.draw((g) => { g.fillStyle = P2.rgba('#f0e0c8', 0.35); for (let y = box.y0 + box.h * 0.1; y < box.y1; y += box.h * 0.12) g.fillRect(box.x0, y, box.w, box.h * 0.015); }); P.innerShade('#3a140c', { alpha: 0.3, blurPx: 7 }); };
+  // the swallowtail ridge 燕尾: a long strip that sweeps up and splits into two forked tails at each end
+  const ridgePts = (w) => P2.fromDrawing((g) => { const h = 0.32; D.poly(g, [[-w / 2 + 0.4, 0], [w / 2 - 0.4, 0], [w / 2 + 0.2, 0.45], [w / 2 + 0.75, 1.35], [w / 2 + 0.3, 1.05], [w / 2 + 0.35, 1.55], [w / 2 - 0.15, 0.8], [w / 2 - 0.6, h], [-w / 2 + 0.6, h], [-w / 2 + 0.15, 0.8], [-w / 2 - 0.35, 1.55], [-w / 2 - 0.3, 1.05], [-w / 2 - 0.75, 1.35], [-w / 2 - 0.2, 0.45]]); }, { w: w + 1.8, h: 1.7, name: 'swallowtail' });
+  // the horse-back ridge 馬背: the ridge rolls over at each end into a rounded, outlined gable crest
+  const horsePts = (w) => P2.fromDrawing((g) => { const p = [[-w / 2 + 0.2, 0], [w / 2 - 0.2, 0]]; for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + i / 12 * Math.PI; p.push([w / 2 - 0.2 + 0.45 * Math.cos(a), 0.45 + 0.45 * Math.sin(a)]); } p.push([-w / 2 + 0.2, 0.9 - 0.001]); for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 + i / 12 * Math.PI; p.push([-w / 2 + 0.2 + 0.45 * Math.cos(a), 0.45 + 0.45 * Math.sin(a)]); } D.poly(g, p); }, { w: w + 0.6, h: 1.0, name: 'horseback' });
+  const paintRidge = (P) => { feltBase(P, KC.tile, 0.12); P.layer((g) => { g.fillStyle = '#f0e6d4'; g.fillRect(P.box.x0 - 1, P.box.y0 + 0.08, P.box.w + 2, 0.1); }, '#f0e6d4', { lip: 0.5 }); P.layer((g) => { g.fillStyle = '#2a2a30'; g.fillRect(P.box.x0 - 1, P.box.y0 - 1, P.box.w + 2, 0.09); }, '#2a2a30', { lip: 0.4 }); P.innerShade('#3a140c', { alpha: 0.3, blurPx: 6 }); };
   function minnanHouse(seed = 6500, { w = 6.4, d = 4.2, wallH = 2.5, roofH = 1.3 } = {}) {
-    const G = new H.THREE.Group();
-    G.add(boxFold({ w, d, wallH, roofH, overhang: 0.3, paper: H.paper, seed, paints: { front: paintBrick(true), gable: paintBrick(false), roof: paintTile }, print: { pxPerUnit: 40 } }));
-    G.add(card(ridgePts(w), paintRidge, seed + 40, { y: wallH + roofH - 0.12, z: -d / 2 }));
+    const G = new H.THREE.Group(), swallow = (seed / 50 | 0) % 3 !== 1;
+    G.add(boxFold({ w, d, wallH, roofH, overhang: 0.3, paper: H.paper, seed, paints: { front: paintBrick(true, seed), gable: paintBrick(false, seed + 1), roof: paintTile }, print: { pxPerUnit: 40 } }));
+    G.add(card(swallow ? ridgePts(w) : horsePts(w), paintRidge, seed + 40, { y: wallH + roofH - 0.12, z: -d / 2 }));
     return G;
   }
 
@@ -121,20 +137,38 @@ export function createBusKit(H, line) {
     return G;
   }
 
-  // ---- the wind lion god: a standing stone lion in a red cape, guarding the village from the north wind ---------------
-  const lionPts = P2.fromDrawing((g) => { D.rect(g, -0.75, 0, 1.5, 0.3, 0.06); D.rect(g, -0.55, 0.25, 0.4, 0.6, 0.1); D.rect(g, 0.15, 0.25, 0.4, 0.6, 0.1); D.ell(g, 0, 1.35, 0.66, 0.75);
-    D.ell(g, 0, 2.6, 0.82, 0.78); for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; D.ell(g, Math.cos(a) * 0.86, 2.6 + Math.sin(a) * 0.82, 0.24, 0.24); } }, { w: 2.4, h: 3.8, name: 'wind lion' });
+  // ---- the wind lion god 風獅爺: a tall upright pillar of granite, a broad grinning face on top, paws held at the chest,
+  // a red cape tied at the throat hanging the whole length; and the painted kind, green-faced, robed in red and blue ------
+  const lionPts = P2.fromDrawing((g) => { D.rect(g, -0.62, 0, 1.24, 3.3, 0.35); D.rect(g, -0.74, 2.7, 1.48, 1.55, 0.55); D.ell(g, -0.5, 4.12, 0.2, 0.16); D.ell(g, 0.5, 4.12, 0.2, 0.16); }, { w: 1.9, h: 4.5, name: 'wind lion' });
+  const lionFace = (P, hy, { stone, eye = '#f4ecd8', mouth = '#2a2420', tongue = '#9a2a20' }) => {
+    P.layer((g) => { g.fillStyle = P2.shade(stone, -0.22); for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 0.3, hy + 0.36, 0.26, 0.09, sx * 0.25, 0, 7); g.fill(); } }, P2.shade(stone, -0.22), { lip: 0.6 });   // the heavy brows
+    P.layer((g) => { g.fillStyle = eye; for (const sx of [-1, 1]) { g.beginPath(); g.arc(sx * 0.3, hy + 0.18, 0.15, 0, 7); g.fill(); } }, eye, { lip: 0.6 });   // round bulging eyes
+    P.layer((g) => { g.fillStyle = '#2a2420'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(sx * 0.27, hy + 0.17, 0.07, 0, 7); g.fill(); } }, '#2a2420', { lip: 0.4 });
+    P.layer((g) => { g.fillStyle = P2.shade(stone, -0.12); g.beginPath(); g.ellipse(0, hy - 0.02, 0.2, 0.13, 0, 0, 7); g.fill(); }, P2.shade(stone, -0.12), { lip: 0.5 });   // the broad nose
+    P.layer((g) => { g.fillStyle = mouth; g.beginPath(); g.moveTo(-0.55, hy - 0.2); g.quadraticCurveTo(0, hy - 0.62, 0.55, hy - 0.2); g.quadraticCurveTo(0, hy - 0.36, -0.55, hy - 0.2); g.fill(); }, mouth, { lip: 0.6 });   // the wide grin
+    P.layer((g) => { g.fillStyle = eye; for (let k = -3; k <= 3; k++) g.fillRect(k * 0.11 - 0.04, hy - 0.37 + Math.abs(k) * 0.035, 0.08, 0.08); }, eye, { lip: 0.4 });   // the teeth
+    P.layer((g) => { g.fillStyle = tongue; g.beginPath(); g.ellipse(0, hy - 0.47, 0.16, 0.05, 0, 0, 7); g.fill(); }, tongue, { lip: 0.3 });
+  };
   const paintLion = (P) => {
-    const { box } = P, cx = 0, hy = box.y0 + 2.6, s = 1;
-    feltBase(P, KC.lionStone, 0.1); P.marks('dab', { color: P2.shade(KC.lionStone, -0.25), alpha: 0.4, size: 0.05, density: 0.7 });
-    P.layer((g) => { g.fillStyle = P2.shade(KC.lionStone, -0.18); for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; g.beginPath(); g.arc(cx + Math.cos(a) * 0.86, hy + Math.sin(a) * 0.82, 0.2, 0, 7); g.fill(); } }, P2.shade(KC.lionStone, -0.18), { lip: 0.9 });   // the curled mane
-    P.layer((g) => { g.fillStyle = P2.shade(KC.lionStone, 0.1); g.beginPath(); g.ellipse(cx, hy, 0.7, 0.66, 0, 0, 7); g.fill(); }, P2.shade(KC.lionStone, 0.1), { lip: 0.8 });   // the face
-    P.layer((g) => { g.fillStyle = KC.cape; g.beginPath(); g.moveTo(cx - 0.7, box.y0 + 1.95); g.quadraticCurveTo(cx, box.y0 + 1.75, cx + 0.7, box.y0 + 1.95); g.lineTo(cx + 0.66, box.y0 + 0.95); g.quadraticCurveTo(cx, box.y0 + 0.75, cx - 0.66, box.y0 + 0.95); g.closePath(); g.fill(); }, KC.cape, { lip: 1 });   // the red cape
-    P.layer((g) => { g.fillStyle = '#f4ecd8'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx + sx * 0.28, hy + 0.2, 0.16, 0, 7); g.fill(); } g.fillStyle = '#f4ecd8'; g.beginPath(); g.ellipse(cx, hy - 0.32, 0.42, 0.18, 0, 0, 7); g.fill(); }, '#f4ecd8', { lip: 0.6 });   // goggle eyes, the open mouth's teeth
-    P.layer((g) => { g.fillStyle = '#2a2420'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx + sx * 0.26, hy + 0.18, 0.08, 0, 7); g.fill(); g.fillRect(cx + sx * 0.28 - 0.18, hy + 0.4, 0.36, 0.07); } g.beginPath(); g.ellipse(cx, hy - 0.04, 0.16, 0.1, 0, 0, 7); g.fill(); }, '#2a2420', { lip: 0.6 });   // pupils, brows, the broad nose
-    P.layer((g) => { g.fillStyle = '#9a2a20'; g.beginPath(); g.ellipse(cx, hy - 0.32, 0.32, 0.1, 0, 0, 7); g.fill(); }, '#9a2a20', { lip: 0.4 });   // the mouth, red inside the teeth
-    P.layer((g) => { g.fillStyle = '#e8c84a'; g.beginPath(); g.arc(cx, box.y0 + 1.82, 0.1, 0, 7); g.fill(); }, '#e8c84a', { lip: 0.5 });
+    const { box } = P, hy = box.y0 + 3.45;
+    feltBase(P, KC.lionStone, 0.1); P.marks('dab', { color: P2.shade(KC.lionStone, -0.28), alpha: 0.45, size: 0.04, density: 0.9 });
+    P.marks('dab', { color: '#6f7a52', alpha: 0.25, size: 0.08, density: 0.2 });                                                          // lichen
+    lionFace(P, hy, { stone: KC.lionStone });
+    P.layer((g) => { g.fillStyle = P2.shade(KC.lionStone, -0.16); for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 0.25, box.y0 + 2.35, 0.16, 0.13, 0, 0, 7); g.fill(); g.fillRect(sx * 0.28 - 0.1, box.y0 + 0.05, 0.2, 1.3); } }, P2.shade(KC.lionStone, -0.16), { lip: 0.5 });   // paws at the chest, the legs
+    P.layer((g) => { g.fillStyle = KC.cape; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 0.62, box.y0 + 2.95); g.lineTo(sx * 0.34, box.y0 + 2.85); g.lineTo(sx * 0.42, box.y0 + 0.15); g.lineTo(sx * 0.66, box.y0 + 0.05); g.closePath(); g.fill(); } g.fillRect(-0.62, box.y0 + 2.8, 1.24, 0.2); }, KC.cape, { lip: 1 });   // the red cape down both sides
+    P.layer((g) => { g.fillStyle = '#e03a2e'; g.beginPath(); g.ellipse(-0.14, box.y0 + 2.86, 0.16, 0.08, 0.4, 0, 7); g.ellipse(0.14, box.y0 + 2.86, 0.16, 0.08, -0.4, 0, 7); g.fill(); g.fillRect(-0.05, box.y0 + 2.2, 0.04, 0.65); g.fillRect(0.03, box.y0 + 2.3, 0.04, 0.55); }, '#e03a2e', { lip: 0.6 });   // the bow at the throat, its tails
     P.innerShade('#3a342a', { alpha: 0.3, blurPx: 6 });
+  };
+  const paintLionBack = (P) => { feltBase(P, KC.lionStone, 0.1); P.marks('dab', { color: P2.shade(KC.lionStone, -0.28), alpha: 0.45, size: 0.04, density: 0.9 }); P.layer((g) => { g.fillStyle = KC.cape; g.fillRect(-0.66, P.box.y0 + 0.05, 1.32, 2.95); }, KC.cape, { lip: 1 }); P.innerShade('#3a342a', { alpha: 0.3, blurPx: 6 }); };
+  const paintLionColour = (P) => {
+    const { box } = P, hy = box.y0 + 3.45;
+    feltBase(P, '#3a6ab0', 0.1);                                                                                                       // the blue-painted body
+    P.layer((g) => { g.fillStyle = '#3a9a6a'; D.rect(g, -0.74, box.y0 + 2.7, 1.48, 1.55, 0.55); D.ell(g, -0.5, box.y0 + 4.12, 0.2, 0.16); D.ell(g, 0.5, box.y0 + 4.12, 0.2, 0.16); }, '#3a9a6a', { lip: 0.8 });   // the green face
+    lionFace(P, hy, { stone: '#3a9a6a', eye: '#f4e04a', mouth: '#c8322a', tongue: '#f4ecd8' });
+    P.layer((g) => { g.fillStyle = '#d23a2a'; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 0.62, box.y0 + 2.75); g.lineTo(sx * 0.2, box.y0 + 2.6); g.lineTo(sx * 0.32, box.y0 + 0.1); g.lineTo(sx * 0.66, box.y0 + 0.05); g.closePath(); g.fill(); } }, '#d23a2a', { lip: 1 });   // the red robe
+    P.draw((g) => { g.fillStyle = P2.rgba('#f4d07a', 0.8); const q = P2.rng(5); for (let k = 0; k < 30; k++) { const sx = q() < 0.5 ? -1 : 1; g.beginPath(); g.arc(sx * (0.35 + q() * 0.25), box.y0 + 0.2 + q() * 2.4, 0.04, 0, 7); g.fill(); } });   // its gold flowers
+    P.layer((g) => { g.fillStyle = '#e8c84a'; g.beginPath(); g.moveTo(-0.3, box.y0 + 2.62); g.lineTo(0.3, box.y0 + 2.62); g.lineTo(0, box.y0 + 1.9); g.fill(); }, '#e8c84a', { lip: 0.6 });   // the golden bib
+    P.innerShade('#1a2238', { alpha: 0.3, blurPx: 6 });
   };
 
   // ---- casuarina 木麻黃: tall, wispy, drooping tiers; the island's windbreak along every road --------------------------
@@ -149,5 +183,5 @@ export function createBusKit(H, line) {
   const boulder = (i) => { const r = P2.rng(91 + i); return [P2.roughen(P2.shape.mound(r, { w: 2.6 + i * 0.7, h: 1.6 + i * 0.3, lobes: 3, depth: 0.1 }), r),
     (P) => { const { box } = P; feltBase(P, KC.granite, 0.14); P.marks('dab', { color: '#7a7468', alpha: 0.45, size: 0.035, density: 1.0 }); P.layer((g) => { g.fillStyle = P2.shade(KC.granite, -0.16); g.beginPath(); g.moveTo(box.x0 + box.w * 0.55, box.y1); g.quadraticCurveTo(box.x1, box.y0 + box.h * 0.6, box.x1, box.y0); g.lineTo(box.x0 + box.w * 0.5, box.y0); g.closePath(); g.fill(); }, P2.shade(KC.granite, -0.16), { lip: 0.6 }); P.innerShade('#3a362e', { alpha: 0.3, blurPx: 8 }); }]; };
 
-  return { ...K, KC, text, bus, placeBus, printRoad, minnanHouse, yanglou, lionPts, paintLion, casuarina, boulder, paintBrick, paintTile };
+  return { ...K, KC, text, bus, placeBus, printRoad, minnanHouse, yanglou, lionPts, paintLion, paintLionBack, paintLionColour, casuarina, boulder, paintBrick, paintTile };
 }

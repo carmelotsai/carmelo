@@ -17,7 +17,7 @@ const C = { land: '#a2a868', landB: '#b4b072', lane: '#d8cdb4' };
 const tX = (z) => 0.6 * Math.sin(z * 0.03 + 2);
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
 const ENGINE_Z = -20, LEN = 6.5, SIGN_Z = -8;
-const LION = [9.5, 4];
+const LION = [9.5, 4], LION2 = [12.5, 10.5];
 
 const H = createHarness({
   ground: C.land, stock: '#f6f2e8',
@@ -35,7 +35,7 @@ H.printGround((ctx) => {
   washes([C.land, C.landB, '#aaac6c', C.land, '#bab676']);
   torn([[5.5, -30], [44, -30], [44, 40], [5.5, 40]], P2.rgba(C.lane, 0.75), 'rgba(250,246,236,0.4)');   // the village's beaten ground
   for (let k = 0; k < 60; k++) { const x = 7 + gr() * 36, z = -28 + gr() * 66; g.fillStyle = P2.rgba(KC.granite, 0.55); g.fillRect(X(x), Z(z), 1.6 * ppu, 0.8 * ppu); }   // granite paving
-  const [lx, lz] = LION; torn([[lx - 2.5, lz - 3], [lx + 2.5, lz - 3], [lx + 2.5, lz + 3], [lx - 2.5, lz + 3]], KC.granite, 'rgba(250,246,236,0.5)');
+  const [lx, lz] = LION; torn([[lx - 4, lz - 4], [lx + 4, lz - 4], [lx + 4, lz + 4], [lx - 4, lz + 4]], '#c07a5a', 'rgba(250,246,236,0.5)'); g.strokeStyle = P2.rgba('#e8c8a8', 0.6); g.lineWidth = 0.06 * ppu; for (let k = -4; k <= 4; k += 0.5) { g.beginPath(); g.moveTo(X(lx - 4), Z(lz + k)); g.lineTo(X(lx + 4), Z(lz + k)); g.stroke(); }
   K.printRoad(ctx, { z0: -90, z1: 90 });
   drifts((x, y) => { if (gr() < 0.7) { g.strokeStyle = P2.rgba(gr() < 0.5 ? '#7a8a4e' : '#bab676', 0.7); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (gr() - 0.5) * 3, y - 3 - gr() * 4); g.stroke(); } }, { n: 4000, inside: 0.4 });
 });
@@ -49,23 +49,34 @@ pool('cas', 3, K.casuarina, { cross: true }); pool('rock', 3, K.boulder);
 const FACE = -Math.PI / 2;
 // ---- the wind lion on his plinth, the incense burner before him ---------------------------------------------------------
 { const [lx, lz] = LION, G = new H.THREE.Group();
-  const granite = (P) => { feltBase(P, KC.granite, 0.1); P.marks('dab', { color: '#8a8478', alpha: 0.4, size: 0.04, density: 0.8 }); P.innerShade('#3a362e', { alpha: 0.26, blurPx: 7 }); };
-  G.add(standing(plan(3.2, 3.2), 1.4, { wall: granite, roof: granite }, 6200, { z: 1.6 }));
-  G.add(standing(plan(2.6, 2.6), 0.4, { wall: granite, roof: granite }, 6210, { y: 1.4, z: 1.3 }));
-  const lion = card(K.lionPts, K.paintLion, 6220, { y: 1.8, z: 0.2, px: 70 }); lion.scale.setScalar(2.1); G.add(lion);
-  const lionBack = card(K.lionPts, K.paintLion, 6221, { y: 1.8, z: -0.2, ry: Math.PI, px: 40 }); lionBack.scale.setScalar(2.1); G.add(lionBack);
-  // the incense burner: a squat bronze pot on legs, a few sticks smoking
-  const pot = P2.fromDrawing((g) => { D.rect(g, -0.5, 0, 0.12, 0.3); D.rect(g, 0.38, 0, 0.12, 0.3); D.ell(g, 0, 0.55, 0.55, 0.32); D.rect(g, -0.62, 0.78, 1.24, 0.12, 0.04); for (const x of [-0.15, 0, 0.15]) D.rect(g, x - 0.02, 0.85, 0.04, 0.5); }, { w: 1.4, h: 1.5, name: 'burner' });
-  G.add(card(pot, (P) => { feltBase(P, '#7a5a2a', 0.12); P.layer((g) => { g.fillStyle = '#c8322a'; g.fillRect(-0.06, P.box.y0 + 0.95, 0.4, 0.06); }, '#c8322a', { lip: 0.4 }); P.innerShade('#2a1a0a', { alpha: 0.3, blurPx: 5 }); }, 6230, { z: 3.6, y: 0 }));
-  popup(null, null, { node: G, height: 8, x: lx, z: lz, yaw: FACE, solid: 2 });
+  const concrete = (P) => { feltBase(P, '#c4c2ba', 0.1); P.marks('dab', { color: '#8a8880', alpha: 0.35, size: 0.05, density: 0.7 }); P.draw((g) => { g.fillStyle = P2.rgba('#f4f2ea', 0.5); const q = P2.rng(3); for (let k = 0; k < 20; k++) g.fillRect(P.box.x0 + P.box.w * q(), P.box.y0 + P.box.h * q(), P.box.w * 0.08, P.box.h * 0.02); }); P.innerShade('#3a3a36', { alpha: 0.28, blurPx: 7 }); };
+  G.add(standing(plan(2.8, 2.4), 1.7, { wall: concrete, roof: concrete }, 6200, { z: 0 }));                               // the plain concrete plinth
+  const lion = card(K.lionPts, K.paintLion, 6220, { y: 1.7, z: 0.1, px: 70 }); lion.scale.setScalar(1.7); G.add(lion);
+  const lionBack = card(K.lionPts, K.paintLionBack, 6221, { y: 1.7, z: -0.1, ry: Math.PI, px: 40 }); lionBack.scale.setScalar(1.7); G.add(lionBack);
+  // the offerings: a bronze incense pot with sticks, two little jars and a bottle on the plinth's top
+  const pot = P2.fromDrawing((g) => { D.rect(g, -0.32, 0, 0.64, 0.5, 0.06); for (const x of [-0.12, 0, 0.12]) D.rect(g, x - 0.015, 0.45, 0.03, 0.35); D.rect(g, -0.85, 0, 0.3, 0.3, 0.08); D.rect(g, 0.55, 0, 0.3, 0.3, 0.08); D.rect(g, 0.4, 0, 0.1, 0.45, 0.03); }, { w: 1.9, h: 0.85, name: 'offerings' });
+  G.add(card(pot, (P) => { feltBase(P, '#5a5048', 0.12); P.layer((g) => { g.fillStyle = '#c8322a'; for (const x of [-0.12, 0, 0.12]) g.fillRect(x - 0.015, P.box.y0 + 0.45, 0.03, 0.12); }, '#c8322a', { lip: 0.3 }); P.layer((g) => { g.fillStyle = '#d8d0b8'; g.fillRect(-0.85, P.box.y0, 0.3, 0.3); g.fillRect(0.55, P.box.y0, 0.3, 0.3); }, '#d8d0b8', { lip: 0.4 }); P.innerShade('#1a1a0a', { alpha: 0.3, blurPx: 4 }); }, 6230, { z: 0.9, y: 1.7 }));
+  // a low granite balustrade round the little plaza
+  const railPts = (L) => P2.fromDrawing((g) => { D.rect(g, -L / 2, 0.75, L, 0.14); for (let x = -L / 2; x <= L / 2 + 1e-6; x += L / 4) D.rect(g, x - 0.12, 0, 0.24, 0.95); for (let x = -L / 2 + 0.3; x < L / 2 - 0.2; x += 0.5) D.rect(g, x - 0.04, 0.1, 0.08, 0.66); }, { w: L + 0.4, h: 1.0, name: 'balustrade' });
+  const graniteRail = (P) => { feltBase(P, KC.granite, 0.08); P.innerShade('#3a362e', { alpha: 0.25, blurPx: 4 }); };
+  for (const [x, z, ry] of [[-3.4, 0, Math.PI / 2], [3.4, 0, Math.PI / 2]]) G.add(card(railPts(6), graniteRail, 6240, { x, z: z - 1, ry }));
+  G.add(card(railPts(6.8), graniteRail, 6245, { z: -4 }));
+  popup(null, null, { node: G, height: 9, x: lx, z: lz, yaw: FACE, solid: 2 });
   K.clearOfTrain('lion', lx, lz, 0, 3.2, 3.2);
+}
+// the painted wind lion further along: green face, red robe, blue body, on a round stone drum
+{ const G = new H.THREE.Group(); const stone = (P) => { feltBase(P, '#b8b4a8', 0.1); P.innerShade('#3a3a36', { alpha: 0.28, blurPx: 6 }); };
+  G.add(standing(P2.shape.ngon(14, 1.2), 0.9, { wall: stone, roof: stone }, 6260));
+  const l = card(K.lionPts, K.paintLionColour, 6270, { y: 0.9, z: 0.1, px: 70 }); l.scale.setScalar(1.25); G.add(l);
+  const lb = card(K.lionPts, K.paintLionColour, 6271, { y: 0.9, z: -0.1, ry: Math.PI, px: 40 }); lb.scale.setScalar(1.25); G.add(lb);
+  popup(null, null, { node: G, height: 7, x: LION2[0], z: LION2[1], yaw: FACE + 0.2, solid: 1.4 });
 }
 // the village: Minnan houses in rows behind the lion, a 洋樓 among them
 for (const [x, z, k, yl] of [[16, -12, 0, 0], [17, 14, 1, 0], [24, 2, 2, 1], [26, -22, 3, 0], [27, 24, 4, 0], [34, -8, 5, 0], [35, 14, 6, 0], [15, -28, 7, 0], [42, 2, 8, 0], [18, 30, 9, 0]]) {
   const node = yl ? K.yanglou(6400 + k * 40, { col: '#e6d6b8' }) : K.minnanHouse(6500 + k * 50);
   popup(null, null, { node, height: 6, x, z, yaw: FACE + (rnd() - 0.5) * 0.08, solid: 3 });
 }
-for (let z = -84; z < 84; z += 6) { rnd = P2.rng(6600 + z * 3); if (Math.abs(z - SIGN_Z) < 5 || Math.abs(z - LION[1]) < 8) continue; stamp('cas', 5.6 + rnd() * 1.2, z + (rnd() - 0.5) * 2, { cross: true, sway: 0.7, scale: 0.75 + rnd() * 0.3 }); }
+for (let z = -84; z < 84; z += 6) { rnd = P2.rng(6600 + z * 3); if (Math.abs(z - SIGN_Z) < 5 || Math.abs(z - LION[1]) < 8 || Math.abs(z - LION2[1]) < 3) continue; stamp('cas', 5.6 + rnd() * 1.2, z + (rnd() - 0.5) * 2, { cross: true, sway: 0.7, scale: 0.75 + rnd() * 0.3 }); }
 const signYaw = FACE + 0.25;
 { const [bx, bz] = [tX(SIGN_Z) + 4.8, SIGN_Z]; K.stationSign('風獅爺', 'Wind Lion God', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
 const hill = (col) => (P) => { const { box } = P; feltBase(P, col, 0.1); P.marks('dab', { color: P2.shade(col, -0.22), alpha: 0.35, size: 0.06, density: 0.6 }); P.innerShade(P2.shade(col, -0.6), { alpha: 0.26, blurPx: 10 }); };
