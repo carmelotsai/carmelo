@@ -106,7 +106,7 @@ const POOL = {};
 const pool = (name, n, make, o = {}) => { POOL[name] = Array.from({ length: n }, (_, i) => { const [pts, paint] = make(i); return { pts, mat: H.printed(pts, paint, { res: 0.85, ...o }) }; }); };
 const stamp = (name, x, z, o = {}) => { const v = POOL[name][Math.floor(rnd() * POOL[name].length)]; return popup(v.pts, null, { materials: v.mat, x, z, ...o }); };
 pool('cas', 3, K.casuarina, { cross: true }); pool('rock', 3, K.boulder);
-for (let z = -84; z < 64; z += 7.5) { rnd = P2.rng(2000 + z * 7); const [x, zz] = tPt(z + (rnd() - 0.5), -6.2 - rnd() * 0.8); if (z > -12 && z < 40) continue; stamp('cas', x, zz, { cross: true, sway: 0.5, scale: 0.85 + rnd() * 0.3 }); }
+for (let z = -84; z < 64; z += 7.5) { rnd = P2.rng(2000 + z * 7); const [x, zz] = tPt(z + (rnd() - 0.5), -6.2 - rnd() * 0.8); if (z < -20 || (z > -12 && z < 40)) continue; /* none at the opening shot's frame edge, where only a sliver would show */ stamp('cas', x, zz, { cross: true, sway: 0.5, scale: 0.85 + rnd() * 0.3 }); }
 for (let k = 0; k < 14; k++) { rnd = P2.rng(2300 + k); const z = -60 + k * 9, [x, zz] = tPt(z, -24 - rnd() * 10); stamp('rock', x, zz, { yaw: tDir(z) + Math.PI + (rnd() - 0.5), scale: 0.8 + rnd() * 0.6 }); }
 
 // the far end: the island's low granite hills, closing the horizon beyond the village and the shore

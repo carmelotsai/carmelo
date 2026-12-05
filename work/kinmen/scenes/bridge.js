@@ -93,6 +93,25 @@ const ridge = (w, h, r) => P2.roughen((() => { const p = [[w / 2, 0]]; for (let 
 const SUN = (() => { const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; pts.push([Math.cos(a) * 6, 6 + Math.sin(a) * 6]); }
   const h = popup(pts, (P) => { const { box } = P; feltBase(P, C.sun, 0.04); P.layer((g) => { g.fillStyle = '#ffe2a0'; g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.34, 0, 7); g.fill(); }, '#ffe2a0', { lip: 0.4 }); P.glow((g) => { g.beginPath(); g.arc(box.x0 + box.w / 2, box.y0 + box.h / 2, box.w * 0.48, 0, 7); g.fill(); }); }, { x: -104, z: 10, yaw: FACE, scale: 1.6 });
   K.STANDING.push(h); return { h, y0: h.group.position.y }; })();
+// ---- across the strait beyond Little Kinmen: the skyline of 廈門 Xiamen, two hazy rows of towers against the sunset,
+// the twin sail-topped towers standing tallest, windows starting to light up --------------------------------------------
+const skyline = (w, seed, hMin, hMax, twin) => { const q = P2.rng(seed), B = [];
+  for (let x = -w / 2; x < w / 2 - 0.8;) { const bw = 1.2 + q() * 2.6, bh = hMin + Math.pow(q(), 1.6) * (hMax - hMin); B.push([x, bw, bh, q()]); x += bw + q() * 0.5; }
+  if (twin != null) for (const dx of [-1.3, 1.3]) B.push([twin + dx - 1.0, 2.0, hMax * 1.55, -1]);
+  const pts = P2.fromDrawing((g) => { D.rect(g, -w / 2, 0, w, 0.8); for (const [x, bw, bh, k] of B) { if (k < 0) { D.poly(g, [[x, 0], [x + bw, 0], [x + bw, bh * 0.9], [x + bw * 0.5, bh], [x, bh * 0.9]]); continue; } D.rect(g, x, 0, bw, bh); if (k > 0.75) D.rect(g, x + bw * 0.45, bh, 0.12, bh * 0.12); if (k < 0.15) D.poly(g, [[x, bh], [x + bw, bh], [x + bw / 2, bh + bw * 0.6]]); } }, { w: w + 8, h: hMax * 1.8 + 3, name: 'xiamen skyline' });
+  return { pts, B }; };
+const cityPaint = (col, lit, B, seed) => (P) => { const { box } = P; const u = box.w / (box.w > 0 ? 1 : 1); feltBase(P, col, 0.05);
+  P.draw((g) => { const q = P2.rng(seed), sx = box.w / (P.w || box.w); const gr = g.createLinearGradient(0, box.y0, 0, box.y1); gr.addColorStop(0, P2.rgba('#2a2040', 0.25)); gr.addColorStop(1, P2.rgba('#ffd0a0', 0.18)); g.fillStyle = gr; g.fillRect(box.x0, box.y0, box.w, box.h);
+    g.fillStyle = P2.rgba('#ffd890', lit); for (let k = 0; k < box.w * box.h / 260; k++) { const x = box.x0 + q() * box.w, y = box.y0 + q() * box.h * 0.85; g.fillRect(x, y, box.w * 0.0025, box.h * 0.012); } });
+  P.innerShade(P2.shade(col, -0.5), { alpha: 0.2, blurPx: 8 }); };
+for (const [x, w, z, seed, hMin, hMax, col, lit, twin] of [[-106, 150, 0, 9801, 3, 9, '#9a86a6', 0.35, null], [-101, 120, -6, 9802, 2.5, 8, '#6e6488', 0.7, 6]]) {
+  const { pts, B } = skyline(w, seed, hMin, hMax, twin);
+  K.STANDING.push(popup(pts, cityPaint(col, lit, B, seed + 1), { x, z, yaw: FACE, solid: 0, scale: 1.6 })); }
+// the same coast running on to the south-west, closing the oblique opening view: a low hill line and more towers
+for (const [x, w, z, seed, hMin, hMax, col, lit, twin] of [[-50, 110, -86, 9803, 2.5, 8, '#9a86a6', 0.35, null], [-44, 90, -82, 9804, 2, 7, '#6e6488', 0.7, -14]]) {
+  const { pts, B } = skyline(w, seed, hMin, hMax, twin);
+  K.STANDING.push(popup(pts, cityPaint(col, lit, B, seed + 1), { x, z, yaw: 0, solid: 0, scale: 1.5 })); }
+{ rnd = P2.rng(9811); K.STANDING.push(popup(ridge(100, 4, rnd), hill(C.hillB), { x: -40, z: -78, yaw: 0, solid: 30 })); }
 for (const [x, z, w, h, col] of [[-96, -30, 80, 9, C.hillB], [-92, 36, 70, 7, C.hillB], [-84, -6, 60, 5.5, C.hill], [-80, 44, 40, 4.5, C.hill]]) { rnd = P2.rng(9700 + z); const p = popup(ridge(w, h, rnd), hill(col), { x, z, yaw: FACE, solid: w * 0.4 }); K.STANDING.push(p); }
 // a few fishing boats on the water below
 const boatPts = P2.fromDrawing((g) => { D.poly(g, [[-1.1, 0.35], [1.2, 0.35], [0.85, 0], [-0.8, 0]]); D.rect(g, -0.5, 0.3, 0.7, 0.45, 0.06); D.rect(g, 0.35, 0.3, 0.06, 0.8); }, { w: 2.6, h: 1.3, name: 'boat' });
