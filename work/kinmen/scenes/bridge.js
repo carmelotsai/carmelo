@@ -31,7 +31,7 @@ const H = createHarness({
   lens: { ao: 1.5, aoRadius: 1.8, aoTint: '#2a2030', contrast: 1.1, shadowLift: 0.03 },
   roam: true, autoOpen: false, crossTurn: 40,
 });
-const K = createBusKit(H, { x: tX, dir: tDir, elev: () => DECK });
+const K = createBusKit(H, { x: tX, dir: tDir, elev: () => DECK, lane: 0 });
 const { D, feltBase, popup, standing, plan, card } = K;
 let rnd = P2.rng(9101);
 

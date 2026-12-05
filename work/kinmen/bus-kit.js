@@ -68,7 +68,11 @@ export function createBusKit(H, line) {
     for (const [px, pz] of [[-1, -L * 0.3], [1, -L * 0.3], [-1, L * 0.3], [1, L * 0.3]]) G.add(card(disc(0.5), paintTyre, seed + 20, { x: px * (W / 2 + 0.04), y: 0.05, z: pz, ry: px * Math.PI / 2 }));
     return G;
   }
+  // traffic keeps right, as on every road in Taiwan: heading +z the bus's right hand is -x, so it runs LANE to that side of
+  // the centre line, and oncoming vehicles the same distance to the other side
+  const LANE = line.lane ?? 1.7, elevL = line.elev || (() => 0);
   function placeBus(zc, o = {}) { const G = bus(o.seed); K.placeOnLine(G, zc, { height: 4 }); return G; }
+  const placeTrain = (sAlong) => { for (const p of K.TRAIN) { const z = p.z + sAlong, [x, zz] = tPt(z, -LANE); p.h.group.position.set(x, p.y + elevL(z), zz); p.h.group.rotation.y = tDir(z); } };
 
   // ---- the island's army traffic: olive-drab trucks under canvas and open jeeps, the everyday sight on Kinmen's roads ----
   const OD = '#5c6640', ODD = '#454e30', CANVAS = '#7a7c54';
@@ -101,7 +105,7 @@ export function createBusKit(H, line) {
   const TRAFFIC = [];
   function convoy(list, { side = 1, speed = 4.5, off = 2.5 } = {}) {
     for (const [kind, z0, seed] of list) {
-      const node = kind === 'jeep' ? jeep(seed) : militaryTruck(seed), [x] = tPt(z0, side * off);
+      const node = kind === 'jeep' ? jeep(seed) : militaryTruck(seed); off = LANE; side = 1; const [x] = tPt(z0, side * off);
       const h = popup(null, null, { node, height: 4, x, z: z0, yaw: tDir(z0) + Math.PI, level: true });
       K.STANDING.push(h); TRAFFIC.push({ h, z0, y: h.group.position.y, side: side * off, speed });
     }
@@ -176,6 +180,39 @@ export function createBusKit(H, line) {
     return G;
   }
 
+  // ---- 陳景蘭洋樓 the Chen Jinglan mansion: a broad two-storey block in pale blue-white plaster, both floors an arcade of
+  // round arches on square columns with moulded capitals, white balustrades along each veranda, blue doors and shutters
+  // deep in the arches, a heavy cornice, and a roof balustrade with urn finials and a curved pediment over the centre bay -----
+  const MW = '#e8ecee', MS = '#c4ccd2', MD = '#5f6b78', MB = '#2f6fb4';
+  const paintMansion = (bays) => (P) => {
+    const { box } = P, bw = box.w / bays;
+    feltBase(P, MW, 0.06);
+    P.layer((g) => { g.fillStyle = MS; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.07 + 1); }, MS, { lip: 0.7 });   // the plinth
+    for (const [fy, fh] of [[0.07, 0.36], [0.53, 0.34]]) {
+      const y0 = box.y0 + box.h * fy, h = box.h * fh;
+      P.layer((g) => { g.fillStyle = MD; for (let i = 0; i < bays; i++) { const w = bw * 0.68, x0 = box.x0 + bw * i + (bw - w) / 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0, y0 + h - w / 2); g.arc(x0 + w / 2, y0 + h - w / 2, w / 2, Math.PI, 0, true); g.lineTo(x0 + w, y0); g.closePath(); g.fill(); } }, MD, { lip: 0.9 });   // the arcade's shadowed depths
+      P.layer((g) => { g.fillStyle = MB; for (let i = 0; i < bays; i++) { const w = bw * 0.26, x0 = box.x0 + bw * (i + 0.5) - w / 2; g.fillRect(x0, y0 + h * 0.12, w, h * 0.58); } }, MB, { lip: 0.6 });   // the blue doors within
+      P.layer((g) => { g.fillStyle = MW; for (let i = 0; i < bays; i++) { const w = bw * 0.68, cx = box.x0 + bw * (i + 0.5); g.beginPath(); g.arc(cx, y0 + h - w / 2, w / 2 + bw * 0.05, Math.PI, 0, true); g.arc(cx, y0 + h - w / 2, w / 2, 0, Math.PI, false); g.closePath(); g.fill(); g.fillRect(cx - bw * 0.035, y0 + h - bw * 0.05, bw * 0.07, bw * 0.08); } }, MW, { lip: 0.6 });   // archivolts and keystones
+      P.layer((g) => { g.fillStyle = '#f6f8f8'; for (let i = 0; i <= bays; i++) { const cx = box.x0 + bw * i; g.fillRect(cx - bw * 0.12, y0 + h - bw * 0.42, bw * 0.24, bw * 0.08); } }, '#f6f8f8', { lip: 0.6 });   // the column capitals
+      P.layer((g) => { g.fillStyle = '#f4f6f6'; g.fillRect(box.x0 - 1, y0, box.w + 2, h * 0.04); g.fillRect(box.x0 - 1, y0 + h * 0.26, box.w + 2, h * 0.04); for (let x = box.x0 + bw * 0.2; x < box.x1 - bw * 0.1; x += bw * 0.075) { if ((x - box.x0) % bw < bw * 0.14 || (x - box.x0) % bw > bw * 0.86) continue; g.beginPath(); g.ellipse(x, y0 + h * 0.15, bw * 0.02, h * 0.1, 0, 0, 7); g.fill(); } }, '#f4f6f6', { lip: 0.6 });   // the veranda balustrade
+    }
+    P.layer((g) => { g.fillStyle = '#f6f8f8'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.45, box.w + 2, box.h * 0.05); g.fillRect(box.x0 - 1, box.y0 + box.h * 0.9, box.w + 2, box.h * 0.06); }, '#f6f8f8', { lip: 0.8 });   // the cornices
+    P.draw((g) => { g.fillStyle = P2.rgba('#9aa4ac', 0.5); for (let i = 0; i < bays; i++) g.fillRect(box.x0 + bw * (i + 0.5) - bw * 0.25, box.y0 + box.h * 0.875, bw * 0.5, box.h * 0.012); });   // the frieze's dentils
+    P.innerShade('#3a4450', { alpha: 0.26, blurPx: 8 });
+  };
+  const roofRailPts = (w) => P2.fromDrawing((g) => { D.rect(g, -w / 2, 0, w, 0.14); D.rect(g, -w / 2, 0.62, w, 0.12); for (let x = -w / 2 + 0.25; x < w / 2 - 0.1; x += 0.22) D.rect(g, x - 0.05, 0.1, 0.1, 0.55); const n = Math.round(w / 2.2); for (let i = 0; i <= n; i++) { const x = -w / 2 + w * i / n; D.rect(g, x - 0.18, 0, 0.36, 0.95); D.ell(g, x, 1.15, 0.16, 0.2); D.rect(g, x - 0.04, 1.3, 0.08, 0.2); } }, { w: w + 0.6, h: 1.6, name: 'roof balustrade' });
+  const pedimentPts = (w) => P2.fromDrawing((g) => { const p = [[-w / 2, 0], [w / 2, 0], [w / 2, 0.5]]; for (let i = 0; i <= 16; i++) { const t = i / 16, x = w / 2 - t * w; p.push([x, 0.5 + 1.1 * Math.pow(Math.sin(Math.PI * t), 0.8) + 0.2 * Math.sin(Math.PI * t * 3) * Math.sin(Math.PI * t)]); } p.push([-w / 2, 0.5]); D.poly(g, p); D.ell(g, 0, 1.95, 0.18, 0.22); }, { w: w + 0.4, h: 2.4, name: 'pediment' });
+  function chenMansion(seed = 8800, { w = 13, d = 7.5, h = 7.2, bays = 7 } = {}) {
+    const G = new H.THREE.Group(), side = paintMansion(Math.max(3, Math.round(bays * d / w)));
+    const white = (P) => { feltBase(P, '#f2f4f4', 0.06); P.innerShade('#3a4450', { alpha: 0.24, blurPx: 6 }); };
+    G.add(standing(plan(w, d), h, { wall: [paintMansion(bays), side, side, side], roof: (P) => { feltBase(P, '#c8ccc8', 0.06); P.innerShade('#3a3428', { alpha: 0.22, blurPx: 7 }); } }, seed, { z: d / 2 }));
+    G.add(card(roofRailPts(w), white, seed + 10, { y: h - 0.02, z: d + 0.04 }));
+    for (const sx of [-1, 1]) G.add(card(roofRailPts(d), white, seed + 12, { x: sx * (w / 2 + 0.04), y: h - 0.02, z: d / 2, ry: sx * Math.PI / 2 }));
+    G.add(card(pedimentPts(w / bays * 1.6), (P) => { white(P); P.layer((g) => { g.fillStyle = MS; g.beginPath(); g.ellipse(0, P.box.y0 + 1.0, 0.5, 0.32, 0, 0, 7); g.fill(); }, MS, { lip: 0.6 }); }, seed + 14, { y: h + 0.5, z: d + 0.06 }));   // the curved pediment over the centre bay
+    G.add(standing(plan(w / bays * 1.4, 1.2), 0.45, { wall: (P) => feltBase(P, MS, 0.06), roof: (P) => feltBase(P, '#d8dcdc', 0.06) }, seed + 16, { z: d + 0.6 }));   // the front steps
+    return G;
+  }
+
   // ---- the wind lion god 風獅爺: a tall upright pillar of granite, a broad grinning face on top, paws held at the chest,
   // a red cape tied at the throat hanging the whole length; and the painted kind, green-faced, robed in red and blue ------
   const lionPts = P2.fromDrawing((g) => { D.rect(g, -0.62, 0, 1.24, 3.3, 0.35); D.rect(g, -0.74, 2.7, 1.48, 1.55, 0.55); D.ell(g, -0.5, 4.12, 0.2, 0.16); D.ell(g, 0.5, 4.12, 0.2, 0.16); }, { w: 1.9, h: 4.5, name: 'wind lion' });
@@ -222,5 +259,5 @@ export function createBusKit(H, line) {
   const boulder = (i) => { const r = P2.rng(91 + i); return [P2.roughen(P2.shape.mound(r, { w: 2.6 + i * 0.7, h: 1.6 + i * 0.3, lobes: 3, depth: 0.1 }), r),
     (P) => { const { box } = P; feltBase(P, KC.granite, 0.14); P.marks('dab', { color: '#7a7468', alpha: 0.45, size: 0.035, density: 1.0 }); P.layer((g) => { g.fillStyle = P2.shade(KC.granite, -0.16); g.beginPath(); g.moveTo(box.x0 + box.w * 0.55, box.y1); g.quadraticCurveTo(box.x1, box.y0 + box.h * 0.6, box.x1, box.y0); g.lineTo(box.x0 + box.w * 0.5, box.y0); g.closePath(); g.fill(); }, P2.shade(KC.granite, -0.16), { lip: 0.6 }); P.innerShade('#3a362e', { alpha: 0.3, blurPx: 8 }); }]; };
 
-  return { ...K, KC, text, bus, placeBus, militaryTruck, jeep, convoy, updateTraffic, printRoad, minnanHouse, yanglou, lionPts, paintLion, paintLionBack, paintLionColour, casuarina, boulder, paintBrick, paintTile };
+  return { ...K, KC, text, bus, placeBus, placeTrain, chenMansion, militaryTruck, jeep, convoy, updateTraffic, printRoad, minnanHouse, yanglou, lionPts, paintLion, paintLionBack, paintLionColour, casuarina, boulder, paintBrick, paintTile };
 }

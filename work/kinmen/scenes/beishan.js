@@ -52,7 +52,7 @@ const stamp = (name, x, z, o = {}) => { const v = POOL[name][Math.floor(rnd() * 
 pool('cas', 3, K.casuarina, { cross: true }); pool('broad', 3, K.broadleaf, { cross: true });
 
 // ---- 北山洋樓, scarred, among the village houses -----------------------------------------------------------------------
-popup(null, null, { node: K.yanglou(8200, { w: 8, d: 5, h: 6.4, col: '#e2d4b6', holesShot: true }), height: 8, x: -15, z: -6, yaw: FACE, scale: 1.25, solid: 4 });
+popup(null, null, { node: K.chenMansion(8200), height: 9, x: -17, z: -6, yaw: FACE, scale: 1.0, solid: 5 });
 for (const [x, z, k] of [[-12, -22, 0], [-24, -16, 1], [-12, 8, 2], [-26, 6, 3], [-22, -32, 4], [-30, -6, 5]]) popup(null, null, { node: K.minnanHouse(8300 + k * 50), height: 6, x, z, yaw: FACE + (rnd() - 0.5) * 0.08, solid: 3 });
 // reeds and trees along the lake's shore, a low causeway out across it
 const reed = (i) => { const r = P2.rng(8400 + i); return [P2.fromDrawing((g) => { for (let k = 0; k < 7; k++) { const x = (k - 3) * 0.2, h = 1.4 + r() * 0.8; D.poly(g, [[x - 0.03, 0], [x + 0.03, 0], [x + 0.15 * (r() - 0.5), h]]); D.ell(g, x, h, 0.06, 0.18); } }, { w: 1.8, h: 2.6, name: 'reed' }), (P) => { feltBase(P, C.reed, 0.12); P.innerShade('#3a3a1a', { alpha: 0.28, blurPx: 4 }); }]; };
@@ -61,7 +61,7 @@ for (let k = 0; k < 40; k++) { rnd = P2.rng(8500 + k); const z = -40 + k * 2.0, 
 for (const [x, z] of [[-31, 14], [-30, -36], [-32, 24]]) stamp('broad', x, z, { cross: true, sway: 0.4, scale: 0.9 });
 for (let z = -84; z < 10; z += 7) { rnd = P2.rng(8600 + z * 3); if (Math.abs(z - SIGN_Z) < 6 || Math.abs(z + 6) < 8) continue; stamp('cas', -5.6 - rnd() * 1.2, z, { cross: true, sway: 0.5, scale: 0.75 + rnd() * 0.3 }); }
 const signYaw = FACE - 0.25;
-{ const [bx, bz] = [tX(SIGN_Z) - 4.8, SIGN_Z + 8]; K.stationSign('北山洋樓', 'Beishan Old House', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
+{ const [bx, bz] = [tX(SIGN_Z) - 4.8, SIGN_Z + 8]; K.stationSign('陳景蘭洋樓', 'Chen Jinglan Mansion', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
 const hill = (col) => (P) => { const { box } = P; feltBase(P, col, 0.1); P.marks('dab', { color: P2.shade(col, -0.22), alpha: 0.35, size: 0.06, density: 0.6 }); P.innerShade(P2.shade(col, -0.6), { alpha: 0.26, blurPx: 10 }); };
 const ridge = (w, h, r) => P2.roughen((() => { const p = [[w / 2, 0]]; for (let i = 1; i < 30; i++) { const t = i / 30, px = w / 2 - t * w; p.push([px, h * Math.pow(Math.sin(Math.PI * t), 0.7) * (0.8 + 0.25 * Math.sin(t * 13))]); } p.push([-w / 2, 0]); return p; })(), r);
 for (const [x, z, w, h, col] of [[-96, -24, 70, 9, '#8a9a72'], [-98, 40, 70, 6, '#9aa8a0']]) { rnd = P2.rng(8700 + z); popup(ridge(w, h, rnd), hill(col), { x, z, yaw: FACE, solid: w * 0.4 }); }
