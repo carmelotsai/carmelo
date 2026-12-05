@@ -12,7 +12,7 @@ export function runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam = 
   if (!check.ok) console.warn('papercraft: the camera path jumps', check.issues);
   let L0 = null, deepNow = null;
   H.setCameraController((t, dt, ctx) => {
-    K.placeTrain(trainS(t));
+    K.placeTrain(trainS(t)); K.updateTraffic?.(t);
     const c = cam(t);
     ctx.target.set(...c.tgt); ctx.camera.position.set(...c.pos); ctx.camera.lookAt(ctx.target);
     ctx.setFocus(...c.tgt); ctx.fitShadow(ctx.lights, ctx.target);

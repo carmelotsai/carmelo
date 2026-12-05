@@ -58,6 +58,7 @@ H.printGround((ctx) => {
 });
 
 const BUS = K.placeBus(ENGINE_Z);
+K.convoy([['jeep', 22, 7900]], { side: -1 });   // army traffic in the oncoming lane
 const POOL = {};
 const pool = (name, n, make, o = {}) => { POOL[name] = Array.from({ length: n }, (_, i) => { const [pts, paint] = make(i); return { pts, mat: H.printed(pts, paint, { res: 0.85, ...o }) }; }); };
 const stamp = (name, x, z, o = {}) => { const v = POOL[name][Math.floor(rnd() * POOL[name].length)]; return popup(v.pts, null, { materials: v.mat, x, z, ...o }); };

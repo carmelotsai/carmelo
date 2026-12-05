@@ -45,6 +45,7 @@ H.printGround((ctx) => {
 });
 
 const BUS = K.placeBus(ENGINE_Z);
+K.convoy([['jeep', 26, 7300], ['truck', 35, 7310], ['truck', 44, 7320]], { side: 1 });   // army traffic in the oncoming lane
 
 // ---- 莒光樓: a two-storey block of grey granite (rows of windows, an arched door, round oculi), a white balustrade round
 // its roof, and on top a palace hall: red columns, a green-and-blue painted beam, a green tiled hip-and-gable roof with red

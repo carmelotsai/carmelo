@@ -70,6 +70,45 @@ export function createBusKit(H, line) {
   }
   function placeBus(zc, o = {}) { const G = bus(o.seed); K.placeOnLine(G, zc, { height: 4 }); return G; }
 
+  // ---- the island's army traffic: olive-drab trucks under canvas and open jeeps, the everyday sight on Kinmen's roads ----
+  const OD = '#5c6640', ODD = '#454e30', CANVAS = '#7a7c54';
+  const paintOD = (num = '') => (P) => { const { box } = P; feltBase(P, OD, 0.1); P.marks('dab', { color: ODD, alpha: 0.35, size: 0.05, density: 0.5 });
+    P.layer((g) => { g.fillStyle = '#262820'; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.14 + 1); }, '#262820', { lip: 0.6 });
+    if (num) P.draw((g) => text(g, num, box.x0 + box.w * 0.5, box.y0 + box.h * 0.45, box.h * 0.2, '#ecead8', `bold ${box.h * 0.2}px monospace`));
+    P.innerShade('#1a1e10', { alpha: 0.3, blurPx: 6 }); };
+  const paintCab = (P) => { const { box } = P; feltBase(P, OD, 0.1); P.layer((g) => { g.fillStyle = '#2e3a40'; D.rect(g, box.x0 + box.w * 0.12, box.y0 + box.h * 0.55, box.w * 0.76, box.h * 0.32, box.h * 0.04); }, '#2e3a40', { lip: 0.6 }); P.layer((g) => { g.fillStyle = '#f4ecc8'; for (const sx of [-1, 1]) { g.beginPath(); g.arc((box.x0 + box.x1) / 2 + sx * box.w * 0.34, box.y0 + box.h * 0.28, box.h * 0.07, 0, 7); g.fill(); } }, '#f4ecc8', { lip: 0.5 }); P.layer((g) => { g.fillStyle = '#262820'; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.14 + 1); }, '#262820', { lip: 0.6 }); P.innerShade('#1a1e10', { alpha: 0.3, blurPx: 6 }); };
+  const paintCanvas = (P) => { const { box } = P; feltBase(P, CANVAS, 0.12); P.draw((g) => { g.strokeStyle = P2.rgba('#4a4c30', 0.6); g.lineWidth = Math.max(1.4 * P.px, box.w * 0.006); for (let x = box.x0 + box.w * 0.1; x < box.x1; x += box.w * 0.2) { g.beginPath(); g.moveTo(x, box.y0); g.lineTo(x, box.y1); g.stroke(); } }); P.innerShade('#2a2a18', { alpha: 0.3, blurPx: 7 }); };
+  const paintODTop = (P) => { feltBase(P, ODD, 0.08); P.innerShade('#1a1e10', { alpha: 0.24, blurPx: 6 }); };
+  const wheels = (G, W, zs, r, seed) => { for (const z of zs) for (const sx of [-1, 1]) G.add(card(disc(r), paintTyre, seed, { x: sx * (W / 2 + 0.04), y: 0.02, z, ry: sx * Math.PI / 2 })); };
+  function militaryTruck(seed = 7100, num = '軍 3-27') {
+    const G = new H.THREE.Group(), W = 2.3;
+    G.add(standing(plan(W, 1.8), 1.3, { wall: paintOD(), roof: paintODTop }, seed, { y: 0.55, z: 2.6 }));                                   // the bonnet
+    G.add(standing(plan(W, 1.6), 2.1, { wall: [paintCab, paintOD(num), paintOD(), paintOD(num)], roof: paintODTop }, seed + 2, { y: 0.55, z: 1.0 }));   // the cab
+    G.add(standing(plan(W + 0.1, 4.6), 0.7, { wall: paintOD(), roof: paintODTop }, seed + 4, { y: 0.55, z: -2.1 }));                      // the cargo bed
+    G.add(standing(plan(W, 4.4), 1.6, { wall: paintCanvas, roof: paintCanvas }, seed + 6, { y: 1.25, z: -2.1 }));                          // the canvas tilt over it
+    wheels(G, W, [2.6, -1.3, -3.0], 0.5, seed + 8);
+    return G;
+  }
+  function jeep(seed = 7200, num = '軍 1-05') {
+    const G = new H.THREE.Group(), W = 1.9;
+    G.add(standing(plan(W, 3.6), 0.9, { wall: [paintCab, paintOD(num), paintOD(), paintOD(num)], roof: paintODTop }, seed, { y: 0.45, z: 0 }));
+    G.add(standing(plan(W - 0.1, 2.0), 1.0, { wall: paintCanvas, roof: paintCanvas }, seed + 2, { y: 1.35, z: -0.6 }));                    // the canvas top
+    G.add(card(P2.fromDrawing((g) => { D.rect(g, -0.85, 0, 1.7, 0.7, 0.06); }, { w: 1.8, h: 0.75, name: 'windscreen' }), (P) => { feltBase(P, OD, 0.08); P.layer((g) => { g.fillStyle = '#2e3a40'; D.rect(g, -0.75, P.box.y0 + 0.1, 1.5, 0.5, 0.04); }, '#2e3a40', { lip: 0.5 }); }, seed + 4, { y: 1.35, z: 0.45 }));
+    wheels(G, W, [1.15, -1.15], 0.42, seed + 6);
+    return G;
+  }
+  // a convoy in the oncoming lane: [kind, z at t = 0], all moving toward -z at `speed`, `side` +1 / -1 picks the lane
+  const TRAFFIC = [];
+  function convoy(list, { side = 1, speed = 4.5, off = 2.5 } = {}) {
+    for (const [kind, z0, seed] of list) {
+      const node = kind === 'jeep' ? jeep(seed) : militaryTruck(seed), [x] = tPt(z0, side * off);
+      const h = popup(null, null, { node, height: 4, x, z: z0, yaw: tDir(z0) + Math.PI, level: true });
+      K.STANDING.push(h); TRAFFIC.push({ h, z0, y: h.group.position.y, side: side * off, speed });
+    }
+  }
+  const elevOf = line.elev || (() => 0);
+  const updateTraffic = (t) => { for (const v of TRAFFIC) { const z = v.z0 - v.speed * t, [x, zz] = tPt(z, v.side); v.h.group.position.set(x, v.y + elevOf(z), zz); v.h.group.rotation.y = tDir(z) + Math.PI; } };
+
   // ---- the road printed on the ground: asphalt with white edges and a dashed centre line ------------------------------
   function printRoad({ g, ppu, X, Z, torn, band, ribbon }, { z0 = -90, z1 = 60, w = 3.4, shoulder = '#c9bea4' } = {}) {
     if (shoulder) torn(band(tX, () => w + 1.1), P2.rgba(shoulder, 0.85), 'rgba(240,236,224,0.35)');
@@ -183,5 +222,5 @@ export function createBusKit(H, line) {
   const boulder = (i) => { const r = P2.rng(91 + i); return [P2.roughen(P2.shape.mound(r, { w: 2.6 + i * 0.7, h: 1.6 + i * 0.3, lobes: 3, depth: 0.1 }), r),
     (P) => { const { box } = P; feltBase(P, KC.granite, 0.14); P.marks('dab', { color: '#7a7468', alpha: 0.45, size: 0.035, density: 1.0 }); P.layer((g) => { g.fillStyle = P2.shade(KC.granite, -0.16); g.beginPath(); g.moveTo(box.x0 + box.w * 0.55, box.y1); g.quadraticCurveTo(box.x1, box.y0 + box.h * 0.6, box.x1, box.y0); g.lineTo(box.x0 + box.w * 0.5, box.y0); g.closePath(); g.fill(); }, P2.shade(KC.granite, -0.16), { lip: 0.6 }); P.innerShade('#3a362e', { alpha: 0.3, blurPx: 8 }); }]; };
 
-  return { ...K, KC, text, bus, placeBus, printRoad, minnanHouse, yanglou, lionPts, paintLion, paintLionBack, paintLionColour, casuarina, boulder, paintBrick, paintTile };
+  return { ...K, KC, text, bus, placeBus, militaryTruck, jeep, convoy, updateTraffic, printRoad, minnanHouse, yanglou, lionPts, paintLion, paintLionBack, paintLionColour, casuarina, boulder, paintBrick, paintTile };
 }
