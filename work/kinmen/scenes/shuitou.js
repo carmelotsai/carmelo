@@ -1,10 +1,10 @@
-// Stop 1 of the Kinmen film: 水頭 Shuitou. The ferry from Taiwan glides in to the quay; the island bus pulls away
+// Stop 1 of the Kinmen film: 水頭 Shuitou. The cruise ship glides in to the quay; the island bus pulls away
 // north along the shore road past the 得月樓 gun tower, the Western-style 洋樓 and the red Minnan houses of the old
 // village. Northbound, so the bus runs UP the frame (the camera behind it).
 //
 // PAPER SPEC
 // BRIEF    the south-west shore: the sea on the left, the quay and the road along it, the old village on the right.
-// SUBJECT  the ferry beside the bus; then the bus with the grey tower and the red roofs.
+// SUBJECT  the cruise ship beside the bus; then the bus with the grey tower and the red roofs.
 // PALETTE  sea #3f7f9a #5f9fb0 #8fc4c4, quay #c9c2b0, land #8a9a62 #a0a86c, brick #b5523a, tile #a8402c, tower #b8b2a4.
 // LIGHT    clear morning, warm.
 // FORMAT   1080x1920, 7.5 s.
@@ -47,27 +47,36 @@ H.printGround((ctx) => {
   drifts((x, y) => { if (gr() < 0.7) { g.strokeStyle = P2.rgba(gr() < 0.5 ? '#6f7e4a' : '#a6aa70', 0.7); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (gr() - 0.5) * 3, y - 3 - gr() * 4); g.stroke(); } }, { n: 4000, inside: 0.4 });
 });
 
-// ---- the bus, and the ferry gliding in to the quay ------------------------------------------------------------------
+// ---- the bus, and the cruise ship gliding in to the quay ------------------------------------------------------------------
 const BUS = K.placeBus(ENGINE_Z);
-const FERRY_X = SHORE(0) + 7.5;
+const FERRY_X = SHORE(0) + 9.5;
+// the cruise ship: a long white hull with a navy waterline and a blue sheer stripe, five decks of balconies stepping up,
+// a row of orange lifeboats, a glassy teal top deck, a white funnel and a radar dome
 const ferry = (() => {
-  const G = new H.THREE.Group(), s = 1300, L = 22;
-  const hullSec = [[-2.6, 2.0], [2.6, 2.0], [2.2, 0.0], [-2.2, 0.0]];
-  const paintHull = (P) => { const { box } = P; feltBase(P, '#f2eee4', 0.06); P.layer((g) => { g.fillStyle = '#2f5f8a'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.55, box.w + 2, box.h * 0.14); }, '#2f5f8a', { lip: 1 }); P.layer((g) => { g.fillStyle = '#b8402c'; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.2 + 1); }, '#b8402c', { lip: 0.8 }); P.draw((g) => K.text(g, 'KINMEN', box.x0 + box.w * 0.25, box.y0 + box.h * 0.82, box.h * 0.16, '#2f5f8a', `bold ${box.h * 0.16}px Georgia, serif`)); P.innerShade('#22303a', { alpha: 0.26, blurPx: 8 }); };
-  const paintDeck = (P) => { feltBase(P, '#c8bea8', 0.06); P.innerShade('#3a342a', { alpha: 0.22, blurPx: 7 }); };
+  const G = new H.THREE.Group(), s = 1300, L = 32, HW = 3.4, HH = 3.4;
+  const hullSec = [[-HW, HH], [HW, HH], [HW - 0.5, 0.0], [-HW + 0.5, 0.0]];
+  const paintHull = (P) => { const { box } = P; feltBase(P, '#f4f2ec', 0.05);
+    P.layer((g) => { g.fillStyle = '#1f2f5a'; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.16 + 1); }, '#1f2f5a', { lip: 0.8 });   // the navy waterline
+    P.layer((g) => { g.fillStyle = '#2f5fc4'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.86, box.w + 2, box.h * 0.05); }, '#2f5fc4', { lip: 0.8 });   // the blue sheer stripe
+    P.layer((g) => { g.fillStyle = '#3e4c58'; for (let x = box.x0 + box.w * 0.04; x < box.x1 - box.w * 0.04; x += box.w * 0.018) { g.beginPath(); g.arc(x, box.y0 + box.h * 0.55, box.h * 0.035, 0, 7); g.fill(); } }, '#3e4c58', { lip: 0.4 });   // portholes
+    P.innerShade('#22303a', { alpha: 0.24, blurPx: 8 }); };
+  const paintDeck = (P) => { feltBase(P, '#d8d4c8', 0.05); P.innerShade('#3a342a', { alpha: 0.2, blurPx: 7 }); };
+  const balconies = (P) => { const { box } = P; feltBase(P, '#f6f4ee', 0.05); P.layer((g) => { g.fillStyle = '#3e4c58'; const n = Math.max(4, Math.round(box.w / (box.h * 0.42))); for (let i = 0; i < n; i++) g.fillRect(box.x0 + box.w * (i + 0.18) / n, box.y0 + box.h * 0.3, box.w * 0.64 / n, box.h * 0.5); }, '#3e4c58', { lip: 0.6 }); P.layer((g) => { g.fillStyle = P2.rgba('#e8ecef', 0.9); g.fillRect(box.x0 - 1, box.y0 + box.h * 0.26, box.w + 2, box.h * 0.08); }, '#e8ecef', { lip: 0.4 }); P.innerShade('#2a3038', { alpha: 0.22, blurPx: 6 }); };
+  const lifeboats = (P) => { const { box } = P; feltBase(P, '#f6f4ee', 0.05); P.layer((g) => { g.fillStyle = '#2f5fc4'; g.fillRect(box.x0 - 1, box.y1 - box.h * 0.12, box.w + 2, box.h * 0.12 + 1); }, '#2f5fc4', { lip: 0.6 }); P.layer((g) => { g.fillStyle = '#3e4c58'; g.fillRect(box.x0 + box.w * 0.03, box.y0 + box.h * 0.12, box.w * 0.94, box.h * 0.5); }, '#3e4c58', { lip: 0.5 }); P.layer((g) => { g.fillStyle = '#f2a52a'; const n = Math.max(3, Math.round(box.w / (box.h * 1.3))); for (let i = 0; i < n; i++) D.rect(g, box.x0 + box.w * (i + 0.1) / n, box.y0 + box.h * 0.22, box.w * 0.8 / n, box.h * 0.4, box.h * 0.18); }, '#f2a52a', { lip: 0.8 }); P.innerShade('#2a3038', { alpha: 0.22, blurPx: 6 }); };
+  const glass = (P) => { const { box } = P; feltBase(P, '#f6f4ee', 0.05); P.layer((g) => { g.fillStyle = '#3f9a9a'; g.fillRect(box.x0 + box.w * 0.02, box.y0 + box.h * 0.25, box.w * 0.96, box.h * 0.55); }, '#3f9a9a', { lip: 0.6 }); P.draw((g) => { g.fillStyle = P2.rgba('#e8f6f4', 0.5); for (let x = box.x0 + box.w * 0.03; x < box.x1; x += box.w * 0.04) g.fillRect(x, box.y0 + box.h * 0.25, box.w * 0.006, box.h * 0.55); }); P.innerShade('#1a3a3a', { alpha: 0.22, blurPx: 6 }); };
   G.add(lying(hullSec, L, { wall: paintHull, roof: paintDeck }, s, { z: -L / 2 }));
-  const bow = card(P2.fromDrawing((g) => D.poly(g, [[-2.6, 0], [2.6, 0], [0, 4.2]]), { w: 5.4, h: 4.4, name: 'bow' }), paintDeck, s + 5, { y: 2.0, z: L / 2, rx: -Math.PI / 2 });
-  G.add(bow);
-  G.add(card(hullSec, (P) => { const { box } = P; feltBase(P, '#f2eee4', 0.06); P.layer((g) => { g.fillStyle = '#2f5f8a'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.55, box.w + 2, box.h * 0.14); }, '#2f5f8a', { lip: 1 }); P.layer((g) => { g.fillStyle = '#b8402c'; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.2 + 1); }, '#b8402c', { lip: 0.8 }); P.draw((g) => K.text(g, '金門', 0, box.y0 + box.h * 0.38, box.h * 0.22, '#2f5f8a')); P.innerShade('#22303a', { alpha: 0.26, blurPx: 7 }); }, s + 6, { z: -L / 2 - 0.05, ry: Math.PI }));   // the stern, its name
-  const paintCabin = (P) => { const { box } = P; feltBase(P, '#f6f2e8', 0.05); P.layer((g) => { g.fillStyle = '#3e4c58'; const n = Math.max(3, Math.round(box.w / (box.h * 0.5))); for (let i = 0; i < n; i++) D.rect(g, box.x0 + box.w * (i + 0.15) / n, box.y0 + box.h * 0.35, box.w * 0.7 / n, box.h * 0.38, box.h * 0.06); }, '#3e4c58', { lip: 0.8 }); P.innerShade('#2a3038', { alpha: 0.24, blurPx: 7 }); };
-  G.add(standing(plan(4.4, 12), 1.6, { wall: paintCabin, roof: paintDeck }, s + 10, { y: 2.0, z: 3 }));
-  G.add(standing(plan(3.8, 7), 1.4, { wall: paintCabin, roof: paintDeck }, s + 20, { y: 3.6, z: 3.5 }));
-  G.add(standing(plan(1.4, 1.8), 1.8, { wall: (P) => { const { box } = P; feltBase(P, '#f2eee4', 0.06); P.layer((g) => { g.fillStyle = '#2f5f8a'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.6, box.w + 2, box.h * 0.25); }, '#2f5f8a', { lip: 0.8 }); }, roof: (P) => feltBase(P, '#2a2a2a', 0.06) }, s + 30, { y: 5.0, z: -1.6 }));   // the funnel
-  return popup(null, null, { node: G, height: 7, x: FERRY_X, z: 0, yaw: 0, level: true });
+  G.add(card(P2.fromDrawing((g) => D.poly(g, [[-HW, 0], [HW, 0], [0, 6.5]]), { w: HW * 2 + 0.2, h: 6.7, name: 'bow' }), paintDeck, s + 5, { y: HH, z: L / 2, rx: -Math.PI / 2 }));   // the pointed bow
+  G.add(card(hullSec, (P) => { const { box } = P; paintHull(P); P.draw((g) => K.text(g, '金門', 0, box.y0 + box.h * 0.4, box.h * 0.2, '#1f2f5a')); }, s + 6, { z: -L / 2 - 0.05, ry: Math.PI }));   // the stern, its name
+  let y = HH;
+  for (const [w, len, h, z, paint, k] of [[6.4, 27, 1.5, -1.5, lifeboats, 0], [6.2, 26, 1.1, -1.5, balconies, 1], [6.0, 25, 1.1, -1.8, balconies, 2], [5.8, 23, 1.1, -2.2, balconies, 3], [5.6, 20, 1.1, -2.6, balconies, 4], [5.0, 14, 1.2, -1.0, glass, 5]]) { G.add(standing(plan(w, len), h, { wall: paint, roof: paintDeck }, s + 10 + k * 10, { y, z })); y += h; }
+  G.add(standing(plan(2.2, 3.4), 2.4, { wall: (P) => { const { box } = P; feltBase(P, '#f6f4ee', 0.05); P.layer((g) => { g.fillStyle = '#2f5fc4'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.55, box.w + 2, box.h * 0.2); }, '#2f5fc4', { lip: 0.8 }); P.innerShade('#2a3038', { alpha: 0.22, blurPx: 6 }); }, roof: (P) => feltBase(P, '#2a2a2a', 0.06) }, s + 80, { y, z: -9 }));   // the funnel
+  G.add(standing(P2.shape.ngon(10, 0.6), 0.9, { wall: (P) => feltBase(P, '#f6f4ee', 0.05), roof: (P) => feltBase(P, '#f6f4ee', 0.05) }, s + 90, { y, z: 1, roof: 'pyramid', roofH: 0.6 }));   // the radar dome
+  G.add(standing(plan(0.25, 0.25), 2.2, { wall: (P) => feltBase(P, '#e8e6e0', 0.05), roof: (P) => feltBase(P, '#e8e6e0', 0.05) }, s + 95, { y, z: 3.5 }));   // the mast
+  return popup(null, null, { node: G, height: 14, x: FERRY_X, z: 0, yaw: 0, level: true });
 })();
 K.STANDING.push(ferry);
 const FERRY_Y = ferry.group.position.y;
-const ferryZ = (t) => -36 + 26 * (1 - Math.pow(1 - Math.min(1, t / 7.5), 2));   // easing in to its berth
+const ferryZ = (t) => -40 + 24 * (1 - Math.pow(1 - Math.min(1, t / 7.5), 2));   // easing in to its berth
 
 // ---- the village on the land side (screen right): the gun tower, the 洋樓, red Minnan houses -----------------------------
 const signYaw = tDir(SIGN_Z) + Math.PI + 0.3;
@@ -113,7 +122,7 @@ life.flock({ size: 4, every: 5, height: 9, colors: ['#f6f4ee', '#e8e6e0'] });
 const trainS = K.motion({ speed: 3.2, accel: 1.6, start: 0.4 });
 const CUTS = [3.5];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), zf = ferryZ(t); return { tgt: [FERRY_X - 4.5, 3, zf + 13], azim: Math.PI + 0.06 - 0.12 * u, pitchDeg: 32 - 4 * u, dist: 76 - 10 * u, deep: true }; }
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), zf = ferryZ(t); return { tgt: [FERRY_X - 4.5, 4.5, zf + 12], azim: Math.PI + 0.42 - 0.12 * u, pitchDeg: 30 - 4 * u, dist: 84 - 10 * u, deep: true }; }
   const u = ease(CUTS[0], LEN, t), z = ENGINE_Z + trainS(t), zf = z + 3; return { tgt: [tX(zf) - 1.5, 3.6, zf + 3], azim: tDir(zf) + Math.PI - 0.2 - 0.06 * u, pitchDeg: 24, dist: 44, deep: true };
 };
 runFilm(H, K, { LEN, CUTS, shot, trainS, ENG: BUS, ENGINE_Z, steam: null, life, reveal: { z0: -60, z1: 60, start: 0.05, dur: 2.2 },
