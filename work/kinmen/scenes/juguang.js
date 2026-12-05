@@ -1,10 +1,10 @@
 // Stop 3 of the Kinmen film: 莒光樓 Juguang Tower. The bus turns east through 金城: it runs RIGHT across the frame,
-// the camera at its side. Beyond the road and a lotus pond stands the tower: three storeys of white walls and red
-// columns under golden roofs with swept-up eaves, on a granite terrace with a stair.
+// the camera at its side. Beyond the road, on its granite plaza among clipped shrubs, stands the tower: a grey granite
+// block crowned by a red-and-green palace hall; by the road, the red 莒 phone booth.
 //
 // PAPER SPEC
-// BRIEF    side view: the road across the frame, the pond and the tower behind it, town roofs and hills beyond.
-// PALETTE  gold roof #e2a83a #c88a24, column red #b83a2a, wall #f1ead8, granite #cfc8ba, pond #5f9fa8, lawn #8fa262.
+// BRIEF    side view: the road across the frame, the 莒 phone booth, the tower on its plaza behind, town roofs and hills.
+// PALETTE  gold roof #e2a83a #c88a24, column red #b83a2a, wall #f1ead8, granite #cfc8ba, booth red #d22a26, lawn #8fa262.
 // LIGHT    bright mid-morning.
 // FORMAT   1080x1920, 6.5 s.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
@@ -17,7 +17,7 @@ const C = { stone: '#c6c6c0', roof: '#3f7a5e', beam: '#2f8a8a', gold: '#e2a83a',
 const tX = (z) => 0.6 * Math.sin(z * 0.03);
 const tDir = (z) => Math.atan2(tX(z + 0.5) - tX(z - 0.5), 1);
 const ENGINE_Z = -20, LEN = 6.5, SIGN_Z = -2;
-const TOWER = [19, 6];                                                  // x, z: beyond the road and the pond
+const TOWER = [19, 6];                                                  // x, z: beyond the road and the plaza's lawns
 
 const H = createHarness({
   ground: C.lawn, stock: '#f6f2e8',
@@ -34,13 +34,12 @@ H.printGround((ctx) => {
   const { g, ppu, X, Z, rnd: gr, washes, torn, drifts } = ctx;
   washes([C.lawn, C.lawnB, '#98a866', C.lawn, '#a6b070']);
   const [tx, tz] = TOWER;
-  // the pond in front of the tower, a granite rim, lotus pads
-  const pond = []; for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; pond.push([tx - 10.5 + Math.cos(a) * 3.0, tz + Math.sin(a) * 10]); }
-  torn(pond.map(([x, z]) => [x + (x - tx + 10.5) * 0.12, z + (z - tz) * 0.04]), KC.granite, 'rgba(250,246,236,0.5)'); torn(pond, C.pond, 'rgba(230,240,240,0.5)');
-  for (let k = 0; k < 40; k++) { const a = gr() * 6.28, r = Math.sqrt(gr()) * 0.85; g.fillStyle = P2.rgba(gr() < 0.8 ? '#6f9a52' : '#e88aa0', 0.9); g.beginPath(); g.arc(X(tx - 10.5 + Math.cos(a) * 3.0 * r), Z(tz + Math.sin(a) * 10 * r), (0.25 + gr() * 0.25) * ppu, 0, 7); g.fill(); }
-  // the granite terrace and the path from the road
-  torn([[tx - 7.2, tz - 9], [tx + 7.2, tz - 9], [tx + 7.2, tz + 9], [tx - 7.2, tz + 9]], KC.granite, 'rgba(250,246,236,0.5)');
-  torn([[3.5, tz - 1.2], [tx - 7.2, tz - 1.2], [tx - 7.2, tz + 1.2], [3.5, tz + 1.2]].map(([x, z], i) => [x, z + (i < 1 || i > 2 ? 0 : 0)]), P2.rgba(KC.granite, 0.9), 'rgba(250,246,236,0.4)');
+  // the granite plaza round the tower, lawns either side, a paved walk curving in from the road
+  torn([[tx - 9.5, tz - 10], [tx + 9.5, tz - 10], [tx + 9.5, tz + 10], [tx - 9.5, tz + 10]], P2.rgba('#d8d4c8', 0.95), 'rgba(250,246,236,0.5)');
+  g.strokeStyle = P2.rgba('#a8a498', 0.5); g.lineWidth = 0.05 * ppu; for (let k = -9.5; k <= 9.5; k += 1.2) { g.beginPath(); g.moveTo(X(tx - 9.5), Z(tz + k)); g.lineTo(X(tx + 9.5), Z(tz + k)); g.stroke(); g.beginPath(); g.moveTo(X(tx + k), Z(tz - 10)); g.lineTo(X(tx + k), Z(tz + 10)); g.stroke(); }
+  torn([[4, -16], [tx - 9.5, -16], [tx - 9.5, tz - 10], [4, tz - 10]], P2.rgba('#7f9a52', 0.9), 'rgba(250,246,236,0.3)');
+  torn([[4, tz + 10], [tx - 9.5, tz + 10], [tx - 9.5, tz + 26], [4, tz + 26]], P2.rgba('#7f9a52', 0.9), 'rgba(250,246,236,0.3)');
+  torn([[3.5, tz - 2], [tx - 9.5, tz - 2], [tx - 9.5, tz + 2], [3.5, tz + 2]], P2.rgba('#d8d4c8', 0.95), 'rgba(250,246,236,0.4)');
   K.printRoad(ctx, { z0: -90, z1: 90 });
   drifts((x, y) => { if (gr() < 0.7) { g.strokeStyle = P2.rgba(gr() < 0.5 ? '#6f8a4a' : '#b0b878', 0.7); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (gr() - 0.5) * 3, y - 3 - gr() * 4); g.stroke(); } }, { n: 4000, inside: 0.4 });
 });
@@ -98,6 +97,37 @@ const tower = (() => {
 popup(null, null, { node: tower, height: 18, x: TOWER[0], z: TOWER[1], yaw: -Math.PI / 2, scale: 1.4, solid: 6 });
 K.clearOfTrain('tower', TOWER[0], TOWER[1], 0, 9, 9);
 
+// ---- the plaza furniture: clipped round shrubs, a low hedge, an old cannon on a granite block, and the island's own
+// phone booth: a little red house on two red legs whose front is the character 莒 in white, the telephone set in its heart
+const shrub = (i) => { const r = P2.rng(3800 + i); return [P2.roughen(P2.fromDrawing((g) => { D.poly(g, (() => { const p = []; for (let k = 0; k <= 30; k++) { const a = Math.PI * k / 30; p.push([-Math.cos(a) * 1.1, Math.pow(Math.sin(a), 0.8) * (2.2 + i * 0.4)]); } return p; })()); }, { w: 2.4, h: 3.2, name: 'shrub' }), r), (P) => { feltBase(P, ['#3f7a3a', '#4a8a40', '#356a34'][i % 3], 0.14); P.marks('dab', { color: '#2a4a24', alpha: 0.4, size: 0.06, density: 0.9 }); P.innerShade('#1a2a14', { alpha: 0.3, blurPx: 7 }); }]; };
+const SH = Array.from({ length: 3 }, (_, i) => { const [pts, paint] = shrub(i); return { pts, mat: H.printed(pts, paint, { res: 0.85, cross: true }) }; });
+for (const [x, z, sc] of [[9.5, -6, 1.0], [9.8, -2.8, 0.8], [9.5, 3.5, 0.9], [10.5, 9, 1.1], [11, 17, 1.0], [13, -9, 1.2], [26, -6, 1.1], [27, 16, 1.0]]) { const v = SH[Math.floor(rnd() * 3)]; popup(v.pts, null, { materials: v.mat, x, z, cross: true, sway: 0.15, scale: sc }); }
+{ const hedge = (P) => { feltBase(P, '#5a8a3e', 0.12); P.marks('dab', { color: '#2f5a24', alpha: 0.4, size: 0.05, density: 0.9 }); P.innerShade('#1a2a14', { alpha: 0.28, blurPx: 6 }); };
+  for (const [z0, z1] of [[-14, -2.5], [2.5, 16]]) { const G = new H.THREE.Group(); G.add(standing(plan(1.0, z1 - z0), 1.0, { wall: hedge, roof: hedge }, 3850 + z0)); popup(null, null, { node: G, height: 1.2, x: 8.2, z: (z0 + z1) / 2, yaw: 0, solid: 0.5 }); } }
+{ const G = new H.THREE.Group(), granite = (P) => { feltBase(P, '#d8d0ba', 0.1); P.draw((g) => { g.strokeStyle = P2.rgba('#8a8270', 0.6); g.lineWidth = Math.max(1.2 * P.px, P.box.h * 0.01); g.beginPath(); g.moveTo(P.box.x0, P.box.y0 + P.box.h * 0.5); g.lineTo(P.box.x1, P.box.y0 + P.box.h * 0.5); g.stroke(); }); P.innerShade('#3a362e', { alpha: 0.26, blurPx: 6 }); };
+  G.add(standing(plan(2.6, 1.8), 1.3, { wall: granite, roof: granite }, 3870));
+  G.add(card(P2.fromDrawing((g) => { D.poly(g, [[-1.2, 0], [1.1, 0], [1.0, 0.5], [0.2, 0.9], [-1.1, 0.6]]); D.ell(g, 0.5, 0.42, 0.4, 0.4); }, { w: 2.8, h: 1.1, name: 'carriage' }), (P) => { feltBase(P, '#9a3a34', 0.14); P.innerShade('#3a1410', { alpha: 0.3, blurPx: 4 }); }, 3875, { y: 1.3, z: 0.2 }));
+  const barrel = card(P2.fromDrawing((g) => { D.poly(g, [[-0.22, 0], [0.22, 0], [0.13, 3.2], [-0.13, 3.2]]); D.ell(g, 0, 3.2, 0.17, 0.08); }, { w: 0.6, h: 3.4, name: 'barrel' }), (P) => { feltBase(P, '#2e2e30', 0.1); P.innerShade('#0a0a0a', { alpha: 0.3, blurPx: 3 }); }, 3876, { x: 0.3, y: 1.95, z: 0.25 }); barrel.rotation.z = 1.05; G.add(barrel);
+  popup(null, null, { node: G, height: 3, x: 10.8, z: 12.5, yaw: -Math.PI / 2, solid: 1.4 }); }
+const BOOTH = [6.6, 1.2];
+{ const G = new H.THREE.Group(), red = (P) => { feltBase(P, '#d22a26', 0.1); P.innerShade('#4a0a08', { alpha: 0.28, blurPx: 5 }); };
+  for (const sx of [-1, 1]) G.add(standing(plan(0.24, 0.24), 1.5, { wall: red, roof: red }, 3880 + sx, { x: sx * 0.5 }));   // the two red legs
+  G.add(standing(plan(1.7, 0.9), 2.0, { wall: red, roof: red }, 3884, { y: 1.5, roof: 'pyramid', roofH: 0.7 }));
+  const front = P2.fromDrawing((g) => { D.poly(g, [[-0.9, 0], [0.9, 0], [0.9, 2.05], [1.1, 2.0], [0, 2.95], [-1.1, 2.0], [-0.9, 2.05]]); }, { w: 2.3, h: 3.0, name: 'booth front' });
+  G.add(card(front, (P) => { const { box } = P; feltBase(P, '#d22a26', 0.1);
+    P.layer((g) => { g.fillStyle = '#f6f2ea'; g.beginPath(); g.moveTo(-1.1, box.y0 + 2.0); g.lineTo(0, box.y0 + 2.95); g.lineTo(1.1, box.y0 + 2.0); g.lineTo(0.9, box.y0 + 2.0); g.lineTo(0, box.y0 + 2.75); g.lineTo(-0.9, box.y0 + 2.0); g.fill(); }, '#f6f2ea', { lip: 0.6 });   // the white roof trim
+    P.layer((g) => { g.fillStyle = '#f6f2ea'; const y = box.y0;                                                     // 莒 as white bars: two stacked 口 linked by a stroke, the lower one wide
+      g.fillRect(-0.32, y + 1.62, 0.64, 0.09); g.fillRect(-0.32, y + 1.88, 0.64, 0.09); g.fillRect(-0.32, y + 1.62, 0.09, 0.35); g.fillRect(0.23, y + 1.62, 0.09, 0.35);
+      g.fillRect(-0.05, y + 1.4, 0.1, 0.25);
+      g.fillRect(-0.62, y + 1.32, 1.24, 0.1); g.fillRect(-0.62, y + 0.1, 0.1, 1.3); g.fillRect(0.52, y + 0.1, 0.1, 1.3); g.fillRect(-0.62, y + 0.1, 1.24, 0.1); }, '#f6f2ea', { lip: 0.6 });
+    P.layer((g) => { g.fillStyle = '#7a1410'; g.fillRect(-0.42, box.y0 + 0.32, 0.84, 0.92); }, '#7a1410', { lip: 0.5 });   // the recess
+    P.layer((g) => { g.fillStyle = '#c8b46a'; D.rect(g, -0.18, box.y0 + 0.62, 0.36, 0.5, 0.04); }, '#c8b46a', { lip: 0.5 });   // the telephone
+    P.layer((g) => { g.fillStyle = '#2a2a2a'; D.rect(g, -0.26, box.y0 + 0.7, 0.07, 0.36, 0.03); g.fillRect(-0.1, box.y0 + 0.92, 0.2, 0.1); }, '#2a2a2a', { lip: 0.3 });   // handset, keypad
+    P.innerShade('#4a0a08', { alpha: 0.28, blurPx: 5 }); }, 3886, { y: 1.45, z: 0.47 }));
+  G.add(card(P2.shape.ngon(16, 0.22).map(([x, y]) => [x, y + 0.22]), (P) => { feltBase(P, '#2a5ab0', 0.08); P.draw((g) => K.text(g, 'G', 0, P.box.y0 + 0.22, 0.26, '#f6f2ea')); }, 3888, { y: 1.45 + 2.9, z: 0.5 }));   // the little blue badge on the gable
+  popup(null, null, { node: G, height: 5, x: BOOTH[0], z: BOOTH[1], yaw: -Math.PI / 2, scale: 1.5, solid: 1 });
+  K.clearOfTrain('phone booth', BOOTH[0], BOOTH[1], 0, 2, 2); }
+
 // the town behind: Minnan houses and 洋樓 along the far side, hills beyond; casuarinas in a row along the road
 const POOL = {};
 const pool = (name, n, make, o = {}) => { POOL[name] = Array.from({ length: n }, (_, i) => { const [pts, paint] = make(i); return { pts, mat: H.printed(pts, paint, { res: 0.85, ...o }) }; }); };
@@ -107,7 +137,7 @@ for (const [x, z, k, yl] of [[26, -22, 0, 0], [30, -10, 1, 1], [27, 20, 2, 0], [
   const node = yl ? K.yanglou(3400 + k * 40, { col: k % 2 ? '#ecdcbc' : '#e2d2b8' }) : K.minnanHouse(3500 + k * 50);
   popup(null, null, { node, height: 6, x, z, yaw: -Math.PI / 2 + (rnd() - 0.5) * 0.1, solid: 3 });
 }
-for (let z = -80; z < 80; z += 7) { rnd = P2.rng(3600 + z * 3); if (Math.abs(z - TOWER[1]) < 12 || Math.abs(z - SIGN_Z) < 4) continue; stamp(rnd() < 0.6 ? 'cas' : 'broad', 6.5 + rnd() * 2, z + (rnd() - 0.5) * 2, { cross: true, sway: 0.5, scale: 0.75 + rnd() * 0.3 }); }
+for (let z = -80; z < 80; z += 7) { rnd = P2.rng(3600 + z * 3); if (Math.abs(z - TOWER[1]) < 12 || Math.abs(z - SIGN_Z) < 4 || Math.abs(z - BOOTH[1]) < 4) continue; stamp(rnd() < 0.6 ? 'cas' : 'broad', 6.5 + rnd() * 2, z + (rnd() - 0.5) * 2, { cross: true, sway: 0.5, scale: 0.75 + rnd() * 0.3 }); }
 const signYaw = -Math.PI / 2 + 0.25;
 { const [bx, bz] = [tX(SIGN_Z) + 5.0, SIGN_Z]; K.stationSign('莒光樓', 'Juguang Tower', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
 const hill = (col) => (P) => { const { box } = P; feltBase(P, col, 0.1); P.marks('dab', { color: P2.shade(col, -0.22), alpha: 0.35, size: 0.06, density: 0.6 }); P.innerShade(P2.shade(col, -0.6), { alpha: 0.26, blurPx: 10 }); };
