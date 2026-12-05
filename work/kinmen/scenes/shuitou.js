@@ -43,6 +43,9 @@ H.printGround((ctx) => {
   for (let z = -90; z < 70; z += 2.4) { g.fillStyle = P2.rgba('#8a8478', 0.8); g.fillRect(X(SHORE(z) - 0.15), Z(z) - 0.3 * ppu, 0.3 * ppu, 0.6 * ppu); }   // bollards along the quay edge
   // the old village's lanes, granite paving between the houses
   for (let k = 0; k < 40; k++) { const z = -10 + k * 1.3, x = tX(z) - 10 - (k % 5) * 3; g.fillStyle = P2.rgba(KC.granite, 0.5); g.fillRect(X(x), Z(z), 2.2 * ppu, 0.9 * ppu); }
+  { const cx = SHORE(20) + 9; torn([[SHORE(4) - 1, 4], [cx + 10, 6], [cx + 11, 30], [SHORE(34) - 1, 34]], '#d8d0bc', 'rgba(250,246,236,0.5)');   // the Mazu park's headland, paved
+    torn([[cx - 8.5, 13], [cx + 8.5, 13], [cx + 8.5, 27], [cx - 8.5, 27]], '#7f9a4e', 'rgba(0,0,0,0)');
+    g.strokeStyle = P2.rgba('#b8ae98', 0.6); g.lineWidth = 0.06 * ppu; for (let z = 5; z < 13; z += 1.2) { g.beginPath(); g.moveTo(X(SHORE(z)), Z(z)); g.lineTo(X(cx + 10), Z(z)); g.stroke(); } }
   K.printRoad(ctx, { z0: -90, z1: 70 });
   drifts((x, y) => { if (gr() < 0.7) { g.strokeStyle = P2.rgba(gr() < 0.5 ? '#6f7e4a' : '#a6aa70', 0.7); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (gr() - 0.5) * 3, y - 3 - gr() * 4); g.stroke(); } }, { n: 4000, inside: 0.4 });
 });
@@ -77,6 +80,46 @@ const ferry = (() => {
 K.STANDING.push(ferry);
 const FERRY_Y = ferry.group.position.y;
 const ferryZ = (t) => -40 + 24 * (1 - Math.pow(1 - Math.min(1, t / 7.5), 2));   // easing in to its berth
+
+// ---- 媽祖 the great white granite Mazu of 料羅灣, watching over the harbour from her grey plinth on the quay ---------------
+const MAZU_Z = 20, MAZU_X = SHORE(20) + 9;
+{ const ST = '#f4f2ec', SD = '#c8c2b4';
+  const mazuPts = P2.fromDrawing((g) => {
+    D.poly(g, [[-2.3, 0], [2.6, 0], [2.4, 0.5], [1.7, 2.2], [1.1, 4.6], [0.95, 6.3], [0.75, 6.9], [0.42, 7.05], [-0.42, 7.05], [-0.8, 6.85], [-0.95, 6.2], [-1.05, 4.6], [-1.3, 2.4], [-1.9, 0.6]]);   // the robe, flaring to a trailing hem
+    D.rect(g, -0.32, 6.9, 0.64, 0.5); D.ell(g, 0, 7.75, 0.36, 0.44);                                   // neck and face
+    D.poly(g, [[-0.5, 7.8], [0.5, 7.8], [0.56, 8.4], [0.38, 8.5], [-0.38, 8.5], [-0.56, 8.4]]);        // the crown
+    D.rect(g, -0.5, 8.45, 1.0, 0.14); D.rect(g, -0.06, 8.5, 0.12, 0.25);                               // its flat board on top
+    D.ell(g, -0.95, 5.6, 0.28, 0.3); D.rect(g, -1.05, 5.5, 0.18, 1.1, 0.06); }, { w: 5.4, h: 9.0, name: 'mazu' });
+  const paintMazu = (front) => (P) => { const { box } = P; feltBase(P, ST, 0.06); P.marks('dab', { color: SD, alpha: 0.3, size: 0.04, density: 0.5 });
+    P.draw((g) => { g.strokeStyle = P2.rgba('#8a8478', 0.55); g.lineWidth = 0.05; for (let k = 0; k < 9; k++) { const x0 = -0.6 + k * 0.17; g.beginPath(); g.moveTo(x0, 6.2); g.quadraticCurveTo(x0 + 0.5 + k * 0.08, 3.2, x0 * 1.6 + 0.9 + k * 0.12, 0.3); g.stroke(); }   // the long falling folds
+      g.beginPath(); g.moveTo(-0.85, 6.6); g.quadraticCurveTo(0, 5.9, 0.9, 6.5); g.stroke(); g.beginPath(); g.moveTo(-0.9, 4.6); g.lineTo(1.0, 4.4); g.stroke(); });   // the collar, the sash
+    if (front) { P.layer((g) => { g.fillStyle = SD; g.fillRect(-0.36, 8.05, 0.72, 0.08); for (let k = -2; k <= 2; k++) { g.beginPath(); g.arc(k * 0.16, 8.25, 0.06, 0, 7); g.fill(); } }, SD, { lip: 0.4 });   // the crown's beading
+      P.layer((g) => { g.fillStyle = P2.rgba('#6a6458', 0.8); for (const sx of [-1, 1]) g.fillRect(sx * 0.14 - 0.07, 7.8, 0.14, 0.03); g.fillRect(-0.08, 7.52, 0.16, 0.03); }, '#6a6458', { lip: 0.3 });   // a calm face, eyes lowered
+      P.layer((g) => { g.fillStyle = SD; g.beginPath(); g.ellipse(-0.2, 5.45, 0.42, 0.2, 0.2, 0, 7); g.fill(); }, SD, { lip: 0.5 }); }   // the hands folded at the waist, holding the tablet
+    P.innerShade('#5a5448', { alpha: 0.28, blurPx: 6 }); };
+  // the park on its headland, as at 料羅: a broad paved plaza with stone benches, a grassy mound terraced in clipped hedges,
+  // a wide granite stair up its face, a low parapet in red and blue tile round the top, the dark stepped pedestal with its
+  // carved frieze, and the goddess standing above it all, turned to greet the travellers coming in from the sea
+  const G = new H.THREE.Group();
+  const grey = (col) => (P) => { feltBase(P, col, 0.08); P.innerShade('#2a2e32', { alpha: 0.26, blurPx: 7 }); };
+  const grass = (P) => { const { box } = P; feltBase(P, '#7f9a4e', 0.1); P.layer((g) => { g.fillStyle = '#5f7a38'; const q = P2.rng(1171); for (let k = 0; k < 14; k++) { const x = box.x0 + box.w * q(), y = box.y0 + box.h * q(); D.rect(g, x, y, box.w * (0.08 + q() * 0.1), box.h * 0.06, box.h * 0.03); } }, '#5f7a38', { lip: 0.8 }); P.innerShade('#2a3a18', { alpha: 0.24, blurPx: 8 }); };
+  const bank = (P) => { const { box } = P; feltBase(P, '#86a052', 0.1); P.layer((g) => { g.fillStyle = '#5a7434'; const q = P2.rng(1172); for (let k = 0; k < 10; k++) { g.beginPath(); g.ellipse(box.x0 + box.w * q(), box.y0 + box.h * (0.25 + q() * 0.5), box.w * 0.05, box.h * 0.16, 0, 0, 7); g.fill(); } }, '#5a7434', { lip: 0.9 }); P.innerShade('#2a3a18', { alpha: 0.26, blurPx: 7 }); };   // the clipped hedges on the slope
+  const parapet = (P) => { const { box } = P; feltBase(P, '#d8d0c0', 0.06); P.layer((g) => { g.fillStyle = '#b8483a'; g.fillRect(box.x0 - 1, box.y1 - box.h * 0.3, box.w + 2, box.h * 0.3 + 1); g.fillStyle = '#3f7fa8'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.2, box.w + 2, box.h * 0.35); }, '#b8483a', { lip: 0.6 }); P.innerShade('#3a3028', { alpha: 0.22, blurPx: 5 }); };
+  const frieze = (P) => { const { box } = P; feltBase(P, '#5a6068', 0.08); P.layer((g) => { g.fillStyle = '#7a8a98'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.2, box.w + 2, box.h * 0.6); }, '#7a8a98', { lip: 0.6 }); P.draw((g) => { g.strokeStyle = P2.rgba('#3a4048', 0.7); g.lineWidth = box.h * 0.04; for (let x = box.x0 + box.w * 0.04; x < box.x1; x += box.w * 0.09) { g.beginPath(); g.moveTo(x, box.y0 + box.h * 0.3); g.bezierCurveTo(x + box.w * 0.03, box.y0 + box.h * 0.75, x + box.w * 0.05, box.y0 + box.h * 0.3, x + box.w * 0.08, box.y0 + box.h * 0.7); g.stroke(); } }); P.innerShade('#1a1e22', { alpha: 0.28, blurPx: 6 }); };   // the carved relief band
+  const T1 = 1.6, T2 = 1.3;
+  G.add(standing(plan(16, 13), T1, { wall: bank, roof: grass }, 1150, {}));                                   // the lower terrace of the mound
+  G.add(standing(plan(11, 8.5), T2, { wall: bank, roof: grass }, 1152, { y: T1, z: 1 }));                    // the upper terrace
+  for (const [w, d, z] of [[11.2, 0.25, 1 - 4.25], [0.25, 8.5, 1]]) for (const sx of [-1, 1]) { if (d > 1) G.add(standing(plan(w, d), 0.45, { wall: parapet, roof: grey('#c8c0b0') }, 1154, { x: sx * 5.5, y: T1 + T2, z })); }
+  for (const sx of [-1, 1]) G.add(standing(plan(4.2, 0.25), 0.45, { wall: parapet, roof: grey('#c8c0b0') }, 1155, { x: sx * 3.4, y: T1 + T2, z: 1 - 4.25 }));   // the parapet's front, open for the stair
+  const N1 = 6, N2 = 5, SW = 3.6;                                                                        // the granite stair: two flights straight up the face
+  for (let i = 0; i < N1; i++) G.add(standing(plan(SW, 0.5), T1 * (i + 1) / N1, { wall: grey('#d4ccbc'), roof: grey('#e2dccc') }, 1156 + i, { z: -6.5 - 0.5 * (N1 - i) + 0.25 }));
+  for (let i = 0; i < N2; i++) G.add(standing(plan(SW, 0.45), T2 * (i + 1) / N2, { wall: grey('#d4ccbc'), roof: grey('#e2dccc') }, 1166 + i, { y: T1, z: 1 - 4.25 - 0.45 * (N2 - i) + 0.22 }));
+  let y = T1 + T2;                                                                                       // the dark stepped pedestal
+  for (const [w, h, paint] of [[6.0, 0.5, grey('#6a6e72')], [5.0, 1.1, frieze], [4.2, 0.5, grey('#74787c')], [3.4, 0.35, grey('#80848a')]]) { G.add(standing(plan(w, w), h, { wall: paint, roof: grey('#8a8e92') }, 1180 + w * 10, { y, z: 1.5 })); y += h; }
+  const S = new H.THREE.Group(); S.add(card(mazuPts, paintMazu(true), 1160, { z: 0.03 })); S.add(card(mazuPts, paintMazu(false), 1162, { z: -0.03, ry: Math.PI }));
+  S.position.set(0, y, 1.5); S.scale.setScalar(1.5); S.rotation.y = -2.0; G.add(S);
+  for (const [bx, bz] of [[-6, -9], [-3.2, -10.6], [3.2, -10.6], [6, -9]]) G.add(standing(plan(1.6, 0.5), 0.45, { wall: grey('#c8c0b0'), roof: grey('#d8d0c0') }, 1190, { x: bx, z: bz }));   // stone benches on the plaza
+  K.STANDING.push(popup(null, null, { node: G, height: 18, x: MAZU_X, z: MAZU_Z, yaw: 0, level: true, solid: 6 })); }
 
 // ---- the village on the land side (screen right): the gun tower, the 洋樓, red Minnan houses -----------------------------
 const signYaw = tDir(SIGN_Z) + Math.PI + 0.3;
