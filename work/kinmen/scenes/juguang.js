@@ -140,7 +140,7 @@ for (const [x, z, k, yl] of [[26, -22, 0, 0], [30, -10, 1, 1], [27, 20, 2, 0], [
 }
 for (let z = -80; z < 80; z += 7) { rnd = P2.rng(3600 + z * 3); if (Math.abs(z - TOWER[1]) < 12 || Math.abs(z - SIGN_Z) < 4 || Math.abs(z - BOOTH[1]) < 4) continue; stamp(rnd() < 0.6 ? 'cas' : 'broad', 6.5 + rnd() * 2, z + (rnd() - 0.5) * 2, { cross: true, sway: 0.5, scale: 0.75 + rnd() * 0.3 }); }
 const signYaw = -Math.PI / 2 + 0.25;
-{ const [bx, bz] = [tX(SIGN_Z) + 5.0, SIGN_Z]; K.stationSign('莒光樓', 'Juguang Tower', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
+{ const [bx, bz] = [tX(SIGN_Z) + 7.2, SIGN_Z]; K.stationSign('莒光樓', 'Juguang Tower', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
 const hill = (col) => (P) => { const { box } = P; feltBase(P, col, 0.1); P.marks('dab', { color: P2.shade(col, -0.22), alpha: 0.35, size: 0.06, density: 0.6 }); P.innerShade(P2.shade(col, -0.6), { alpha: 0.26, blurPx: 10 }); };
 const ridge = (w, h, r) => P2.roughen((() => { const p = [[w / 2, 0]]; for (let i = 1; i < 30; i++) { const t = i / 30, px = w / 2 - t * w; p.push([px, h * Math.pow(Math.sin(Math.PI * t), 0.7) * (0.8 + 0.25 * Math.sin(t * 13))]); } p.push([-w / 2, 0]); return p; })(), r);
 for (const [x, z, w, h, col] of [[62, -30, 70, 15, '#7f8f6a'], [66, 30, 60, 12, '#8a9a72'], [56, 0, 40, 8, '#94a276']]) { rnd = P2.rng(3700 + z); popup(ridge(w, h, rnd), hill(col), { x, z, yaw: -Math.PI / 2, solid: w * 0.4 }); }

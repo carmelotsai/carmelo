@@ -142,7 +142,7 @@ for (const [zz, side, k] of [[-6, -9.5, 0], [4, -16, 1], [-16, -10, 2], [22, -19
   const paintTerm = (P) => { const { box } = P; feltBase(P, '#f1ede2', 0.05); P.layer((g) => { g.fillStyle = '#3e4c58'; D.rect(g, box.x0 + box.w * 0.08, box.y0 + box.h * 0.2, box.w * 0.84, box.h * 0.45, box.h * 0.05); }, '#3e4c58', { lip: 0.8 }); P.innerShade('#2a3038', { alpha: 0.24, blurPx: 7 }); };
   popup(null, null, { node: boxFold({ w: 6, d: 2.0, wallH: 2.2, roofH: 0.6, overhang: 0.3, paper: H.paper, seed: 1700, paints: { front: paintTerm, gable: paintTerm, roof: (P) => feltBase(P, '#3f6f9a', 0.1) }, print: { pxPerUnit: 40 } }), height: 3, x, z, yaw, solid: 2 });
   K.clearOfTrain('terminal', x, z, yaw, 6, 2.0); }
-{ const [bx, bz] = tPt(SIGN_Z, -5.0); K.stationSign('水頭', 'Shuitou', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4); }
+{ const [bx, bz] = tPt(SIGN_Z, -7.4); K.stationSign('水頭', 'Shuitou', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4); }
 
 // casuarinas along the road on the land side, granite boulders between the houses
 const POOL = {};

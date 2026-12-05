@@ -75,7 +75,7 @@ pool('cas', 3, K.casuarina, { cross: true }); pool('rock', 3, K.boulder);
 }
 // on the land side: a few Minnan houses and casuarinas, the name board by the road
 const signYaw = tDir(SIGN_Z) + Math.PI + 0.42;
-{ const [bx, bz] = tPt(SIGN_Z, 4.8); K.stationSign('建功嶼', 'Jiangong Islet', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4); }
+{ const [bx, bz] = tPt(SIGN_Z, 7.2); K.stationSign('建功嶼', 'Jiangong Islet', bx, bz, { yaw: signYaw, scale: 1.25 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.25, 0.4); }
 for (const [zz, side, k] of [[-14, -12, 0], [12, -14, 1], [26, -11, 2], [40, -16, 3]]) { const [x, z] = tPt(zz, side), yaw = tDir(zz) + Math.PI + (k % 2 ? 0.08 : -0.06); popup(null, null, { node: K.minnanHouse(2600 + k * 50), height: 5, x, z, yaw, solid: 3 }); K.clearOfTrain(`house ${k}`, x, z, yaw, 6.4, 4.2); }
 for (let z = -84; z < 64; z += 6.5) { rnd = P2.rng(2700 + z * 7); if (Math.abs(z - SIGN_Z) < 6) continue; const [x, zz] = tPt(z + (rnd() - 0.5) * 2, -6.4 - rnd() * 1.5); stamp('cas', x, zz, { cross: true, sway: 0.5, scale: 0.8 + rnd() * 0.3 }); }
 // far hills close the horizon

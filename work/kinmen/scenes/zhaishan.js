@@ -76,7 +76,7 @@ const FACE = -0.75;                                                      // the 
   for (const [dx, dz] of [[8, 9], [12, -2], [5, -13], [14, 8]]) stamp('cas', hx + dx, hz + dz, { cross: true, sway: 0.4, scale: 0.9 + rnd() * 0.3 });
 }
 const signYaw = tDir(SIGN_Z) - 0.3;
-{ const [bx, bz] = tPt(SIGN_Z, 5.0); K.stationSign('翟山坑道', 'Zhaishan Tunnel', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
+{ const [bx, bz] = tPt(SIGN_Z, 7.2); K.stationSign('翟山坑道', 'Zhaishan Tunnel', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
 // casuarinas along both sides of the road, thinned near the hill and the board
 for (let z = -84; z < 64; z += 6.5) for (const side of [-1, 1]) { rnd = P2.rng(4300 + z * 7 + side); if ((side > 0 && Math.abs(z - HILL[1]) < 16) || Math.abs(z - SIGN_Z) < 5) continue; const [x, zz] = tPt(z + (rnd() - 0.5) * 2, side * (6.2 + rnd())); stamp('cas', x, zz, { cross: true, sway: 0.5, scale: 0.8 + rnd() * 0.3 }); }
 for (let k = 0; k < 10; k++) { rnd = P2.rng(4400 + k); const z = -70 + k * 12, [x, zz] = tPt(z, 9 + rnd() * 10); if (Math.hypot(x - HILL[0], zz - HILL[1]) < 14) continue; stamp('rock', x, zz, { yaw: FACE, scale: 0.8 + rnd() * 0.6 }); }

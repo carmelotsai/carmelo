@@ -85,7 +85,7 @@ const BX = 25, BZ = 2;
 // casuarinas along the far side of the road, a few broadleaf in the fields
 for (let z = -84; z < 84; z += 6) { rnd = P2.rng(5400 + z * 3); if (Math.abs(z - SIGN_Z) < 5 || Math.abs(z - 2) < 12) continue; stamp('cas', 5.6 + rnd() * 1.2, z + (rnd() - 0.5) * 2, { cross: true, sway: 0.5, scale: 0.75 + rnd() * 0.3 }); }
 const signYaw = FACE + 0.25;
-{ const [bx, bz] = [tX(SIGN_Z) + 4.8, SIGN_Z]; K.stationSign('太武山', 'Mount Taiwu', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
+{ const [bx, bz] = [tX(SIGN_Z) + 7.2, SIGN_Z]; K.stationSign('太武山', 'Mount Taiwu', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
 
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 51, wind: [0.2, 0.6], box: { w: 34, d: 30, h: 9 } });
 life.flock({ size: 5, every: 5, height: 12, colors: ['#3a3040', '#4a3a44'] });

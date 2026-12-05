@@ -79,7 +79,7 @@ for (const [x, z, k, yl] of [[16, -12, 0, 0], [17, 14, 1, 0], [24, 2, 2, 1], [26
 }
 for (let z = -84; z < 84; z += 6) { rnd = P2.rng(6600 + z * 3); if (Math.abs(z - SIGN_Z) < 5 || Math.abs(z - LION[1]) < 8 || Math.abs(z - LION2[1]) < 3) continue; stamp('cas', 5.6 + rnd() * 1.2, z + (rnd() - 0.5) * 2, { cross: true, sway: 0.7, scale: 0.75 + rnd() * 0.3 }); }
 const signYaw = FACE + 0.25;
-{ const [bx, bz] = [tX(SIGN_Z) + 4.8, SIGN_Z]; K.stationSign('風獅爺', 'Wind Lion God', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
+{ const [bx, bz] = [tX(SIGN_Z) + 7.2, SIGN_Z]; K.stationSign('風獅爺', 'Wind Lion God', bx, bz, { yaw: signYaw, scale: 1.2 }); K.clearOfTrain('station sign', bx, bz, signYaw, 4.6 * 1.2, 0.4); }
 const hill = (col) => (P) => { const { box } = P; feltBase(P, col, 0.1); P.marks('dab', { color: P2.shade(col, -0.22), alpha: 0.35, size: 0.06, density: 0.6 }); P.innerShade(P2.shade(col, -0.6), { alpha: 0.26, blurPx: 10 }); };
 const ridge = (w, h, r) => P2.roughen((() => { const p = [[w / 2, 0]]; for (let i = 1; i < 30; i++) { const t = i / 30, px = w / 2 - t * w; p.push([px, h * Math.pow(Math.sin(Math.PI * t), 0.7) * (0.8 + 0.25 * Math.sin(t * 13))]); } p.push([-w / 2, 0]); return p; })(), r);
 for (const [x, z, w, h, col] of [[66, -24, 70, 12, '#8a9a72'], [70, 30, 60, 10, '#94a276'], [56, 4, 40, 6, '#a3ad80']]) { rnd = P2.rng(6700 + z); popup(ridge(w, h, rnd), hill(col), { x, z, yaw: FACE, solid: w * 0.4 }); }
