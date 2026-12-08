@@ -58,7 +58,7 @@ H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn }) => {
   T.add(standing(P2.shape.ngon(12, 2.0), 1.8, { wall: glass, roof: (P) => feltBase(P, '#e6e8e8', 0.06) }, 1251, { y: 11 }));
   T.add(standing(P2.shape.ngon(12, 2.3), 0.4, { wall: (P) => feltBase(P, '#d8dcdc', 0.06), roof: (P) => feltBase(P, '#d8dcdc', 0.06) }, 1252, { y: 12.8 }));
   popup(null, null, { node: T, height: 14, x: -35, z: 2, yaw: 0, level: true, solid: 2 });
-  for (const z of [16, 40]) popup(null, null, { node: K.airliner(1300 + z, { L: 9, R: 0.65 }), height: 4, x: TERM_X + 12, z, yaw: -Math.PI / 2, level: true });
+  for (const z of [16, 40]) popup(null, null, { node: K.airliner(1300 + z, { L: 9, R: 0.65 }), height: 4, x: TERM_X + 12, z, yaw: -Math.PI / 2, level: true }).group.position.y += 1.15 * 0.65;
   K.jpSign('関西空港', 'かんさいくうこう', 'Kansai Airport', -8.5, 24, { yaw: Math.PI / 2 + 0.5, scale: 1.4, stripe: '#1f3a6e' });
 }
 
@@ -76,7 +76,7 @@ const Y0 = JET.group.position.y;
 const jetZ = (t) => -46 + 13 * t - 0.25 * t * t;                                   // slowing as it lands
 const jetY = (t) => { const u = Math.min(1, t / 4.2); return 1.15 + Math.max(0, 15 * Math.pow(1 - u, 1.6)); };
 const jetPitch = (t) => (t < 3.2 ? -0.06 : t < 4.4 ? -0.06 + (t - 3.2) * 0.12 : Math.max(0, 0.08 - (t - 4.4) * 0.12));
-const place = (t) => { JET.group.position.set(0, Y0 + jetY(t) - 1.15, jetZ(t)); JET.group.rotation.x = -jetPitch(t); };
+const place = (t) => { JET.group.position.set(0, Y0 + jetY(t), jetZ(t)); JET.group.rotation.x = -jetPitch(t); };
 place(0);
 
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 12, wind: [0.4, 0.3], box: { w: 40, d: 36, h: 12 } });

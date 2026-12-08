@@ -14,7 +14,7 @@ import { createKansaiKit, KLIGHT, KLENS } from '../kansai-kit.js';
 import { runFilm, ease } from './film.js';
 
 const tX = () => 0, tDir = () => 0;
-const ENGINE_Z = -26, LEN = 6.0, TOWER = [-1, 60];
+const ENGINE_Z = -26, LEN = 6.0, TOWER = [-31, 22], STX = -14;
 const H = createHarness({
   ground: '#b8b2a4', stock: '#f4efe4',
   bounds: { x0: -70, x1: 70, z0: -90, z1: 90 },
@@ -30,13 +30,14 @@ H.printGround((ctx) => {
   const { g, ppu, X, Z, rnd: gr, washes, torn } = ctx;
   washes(['#b8b2a4', '#c2bcae', '#aea89a']);
   const rect = (x0, z0, x1, z1, col, fr = 'rgba(0,0,0,0)') => torn([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], col, fr);
-  rect(-7, -90, 5, 44, '#a8a090');                                                   // the track bed
-  for (const x of [-4.4, 0, 0]) for (let z = -90; z < 44; z += 0.9) rect(x - 1.0, z, x + 1.0, z + 0.35, '#6a6254');   // sleepers
-  for (const x of [-4.4, 0]) for (const s of [-1, 1]) rect(x + s * 0.62 - 0.07, -90, x + s * 0.62 + 0.07, 44, '#5a5650');   // rails
-  rect(-70, 44, 70, 49, '#8e897e');                                                  // 塩小路通 in front of the station
-  rect(-70, 49, 70, 90, '#bdb6a6');
-  for (let x = -70; x < 70; x += 14) for (let z = 50; z < 90; z += 12) rect(x + 1.5, z + 1.5, x + 12.5, z + 10.5, P2.rgba(['#c8c0b0', '#d2cab8'][Math.floor(gr() * 2)], 0.9));
-  for (let x = -70; x < -10; x += 14) for (let z = -90; z < 44; z += 12) rect(x + 1.5, z + 1.5, x + 12.5, z + 10.5, P2.rgba('#c8c0b0', 0.9));
+  rect(-8, -90, 5, 90, '#a8a090');                                                   // the track bed
+  for (const x of [-4.4, 0, 0]) for (let z = -90; z < 90; z += 0.9) rect(x - 1.0, z, x + 1.0, z + 0.35, '#6a6254');   // sleepers
+  for (const x of [-4.4, 0]) for (const s of [-1, 1]) rect(x + s * 0.62 - 0.07, -90, x + s * 0.62 + 0.07, 90, '#5a5650');   // rails
+  rect(-20, -90, -8, 90, '#c8c2b6');                                                 // the station's forecourt and bus terminal
+  rect(-25, -90, -20, 90, '#8e897e');                                                // 烏丸通 / 塩小路通 past the station
+  for (let z = -88; z < 90; z += 3) rect(-22.6, z, -22.4, z + 1.5, '#f2efe6');
+  for (let x = -70; x < -26; x += 14) for (let z = -90; z < 90; z += 12) rect(x + 1.5, z + 1.5, x + 12.5, z + 10.5, P2.rgba(['#c8c0b0', '#d2cab8'][Math.floor(gr() * 2)], 0.9));
+  for (let x = 8; x < 70; x += 14) for (let z = -90; z < 90; z += 12) rect(x + 1.5, z + 1.5, x + 12.5, z + 10.5, P2.rgba('#c8c0b0', 0.9));
 });
 
 // ---- platforms, the station building, the overhead line ------------------------------------------------------------------
@@ -52,9 +53,9 @@ const platTop = (P) => { const { box } = P; feltBase(P, '#d8d2c6', 0.05); P.laye
 { const grid = (P) => { const { box } = P; feltBase(P, '#b8c0c6', 0.06); P.layer((g) => { g.fillStyle = '#6a7680'; for (let x = box.x0; x < box.x1; x += 0.9) for (let y = box.y0 + 0.4; y < box.y1 - 0.3; y += 0.9) g.fillRect(x + 0.08, y, 0.72, 0.7); }, '#6a7680', { lip: 0.5 }); P.layer((g) => { g.fillStyle = '#e8ecee'; for (let y = box.y0; y < box.y1; y += 3.6) g.fillRect(box.x0, y, box.w, 0.18); }, '#e8ecee', { lip: 0.5 }); P.innerShade('#1e262c', { alpha: 0.24, blurPx: 7 }); };
   const roofS = (P) => { feltBase(P, '#9aa2a8', 0.06); P.innerShade('#1e262c', { alpha: 0.2, blurPx: 6 }); };
   const G = new H.THREE.Group();
-  G.add(standing(plan(9, 50), 5, { wall: grid, roof: roofS }, 2300, { z: 25 }));
-  G.add(standing(plan(7, 22), 2.5, { wall: grid, roof: roofS }, 2301, { y: 5, z: 30 }));
-  popup(null, null, { node: G, height: 8, x: 10, z: -8, yaw: 0, level: true, solid: 6 });
+  G.add(standing(plan(9, 56), 5, { wall: grid, roof: roofS }, 2300, { z: 28 }));
+  G.add(standing(plan(7, 26), 2.5, { wall: grid, roof: roofS }, 2301, { y: 5, z: 26 }));
+  popup(null, null, { node: G, height: 8, x: STX, z: -8, yaw: 0, level: true, solid: 6 });
 }
 K.catenary({ z0: -84, z1: 40, every: 9, side: -1, off: 2.4 });
 K.jpSign('京都', 'きょうと', 'Kyōto', -6.8, 6, { yaw: Math.PI - 0.3, scale: 1.0, stripe: '#1f3a6e' }).group.position.y += 0.9;
@@ -77,10 +78,8 @@ K.jpSign('京都', 'きょうと', 'Kyōto', -6.8, 6, { yaw: Math.PI - 0.3, scal
 let bk = 0;
 for (let x = -66; x < 66; x += 7) for (let z = -84; z < 86; z += 7) {
   rnd = P2.rng(2500 + bk++);
-  if (x > -9 && x < 15 && z < 46) continue;
-  if (x > -14 && x < 12 && z > 46 && z < 76) continue;                               // the tower's square, the sightline up the tracks                                           // the tracks and the station
-  if (Math.hypot(x - TOWER[0], z - TOWER[1]) < 9) continue;
-  if (z > 44 && z < 50) continue;                                                    // the street
+  if (x > -27 && x < 9) continue;                                                     // the tracks, the station and the street beside it
+  if (Math.hypot(x - TOWER[0], z - TOWER[1]) < 10) continue;
   if (rnd() < 0.25) continue;
   if (rnd() < 0.5) popup(null, null, { node: K.house(2600 + bk, { w: 4.4, d: 3.6, wallH: 2.4, roofH: 1.1 }), height: 4, x: x + rnd() * 1.5, z: z + rnd() * 1.5, yaw: (rnd() < 0.5 ? 0 : Math.PI / 2), solid: 2, res: 0.6 });
   else { const h = 3 + rnd() * (Math.abs(x) > 30 ? 9 : 5); popup(null, null, { node: K.block(2700 + bk, { w: 4, d: 4, h, col: ['#e2dcd0', '#d2ccc0', '#c8c2b6', '#ece6da'][bk % 4] }), height: h, x, z, yaw: 0, level: true, res: 0.6 }); }
@@ -97,7 +96,7 @@ life.flock({ size: 5, every: 6, height: 15, colors: ['#3a3040', '#4a3a44'] });
 const CUTS = [3.0];
 const shot = (t) => {
   const z = ENGINE_Z + trainS(t);
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t); return { tgt: [3, 6, z + 22], azim: Math.PI + 0.3 - 0.08 * u, pitchDeg: 26 - 4 * u, dist: 70 - 8 * u, deep: true }; }
-  const u = ease(CUTS[0], LEN, t); const zc = ENGINE_Z + trainS(CUTS[0]); return { tgt: [-1, 12 + 1.5 * u, zc + 22 + 3 * u], azim: Math.PI - 0.3 + 0.08 * u, pitchDeg: 24 - 2 * u, dist: 74 - 6 * u, deep: true };
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t); return { tgt: [-15, 10, z + 18], azim: Math.PI - 0.45 + 0.08 * u, pitchDeg: 24 - 3 * u, dist: 80 - 6 * u, deep: true }; }
+  const u = ease(CUTS[0], LEN, t); const zc = ENGINE_Z + trainS(CUTS[0]); return { tgt: [-12, 9 + 1.5 * u, zc + 14 + 4 * u], azim: Math.PI / 2 + 0.55 - 0.1 * u, pitchDeg: 22 - 2 * u, dist: 74 - 6 * u, deep: true };
 };
 runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: null, life, reveal: { z0: -40, z1: 80, start: 0.05, dur: 1.8 } });

@@ -14,13 +14,13 @@ import { createKansaiKit, KLIGHT, KLENS } from '../kansai-kit.js';
 import { runFilm, ease } from './film.js';
 
 const tX = () => 0, tDir = () => 0;
-const LEN = 6.0, RW = 7, BRIDGE_Z = 40;
+const LEN = 6.0, RW = 7, BRIDGE_Z = 22;
 const H = createHarness({
   ground: '#b8b098', stock: '#f4efe4',
   bounds: { x0: -70, x1: 70, z0: -90, z1: 90 },
   view: { yaw: 197, pitch: 30, dist: 60, target: [0, 2, 0] },
   lens: { ao: 1.4, aoRadius: 1.8, aoTint: '#2a2a30', exposure: 0.9, contrast: 1.08, shadowLift: 0.03, ...KLENS },
-  light: KLIGHT, roam: true, autoOpen: false, crossTurn: 40,
+  light: { ...KLIGHT, keyDir: [-0.85, 0.8, -0.25] }, roam: true, autoOpen: false, crossTurn: 40,
 });
 const K = createKansaiKit(H, { x: tX, dir: tDir });
 const { D, JC, feltBase, popup, standing, plan, card } = K;
@@ -52,8 +52,9 @@ H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn }) => {
 { const woodP = (P) => { const { box } = P; feltBase(P, JC.wood, 0.1); P.layer((g) => { g.fillStyle = JC.woodDeep; for (let y = box.y0; y < box.y1; y += box.h / 8) g.fillRect(box.x0 - 1, y, box.w + 2, box.h * 0.02); }, JC.woodDeep, { lip: 0.4 }); P.innerShade('#1e140c', { alpha: 0.28, blurPx: 4 }); };
   const deckP = (P) => { const { box } = P; feltBase(P, '#b8a07a', 0.08); P.layer((g) => { g.fillStyle = '#d84a3a'; for (let y = box.y0 + box.h * 0.2; y < box.y1 - box.h * 0.2; y += box.h * 0.3) g.fillRect(box.x0 + box.w * 0.15, y, box.w * 0.7, box.h * 0.12); }, '#d84a3a', { lip: 0.4 }); };
   const lantern = (P) => { const { box } = P; feltBase(P, '#f0e8d8', 0.06); P.layer((g) => { g.fillStyle = '#d8402e'; g.fillRect(box.x0 - 1, box.y0 + box.h * 0.35, box.w + 2, box.h * 0.3); }, '#d8402e', { lip: 0.4 }); };
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 11; i++) {
     const z = -70 + i * 13, G = new H.THREE.Group(), w = 5, d = 9 + (i % 3);
+    if (Math.abs(z - BRIDGE_Z) < 9) continue;
     G.add(standing(plan(w, d), 0.3, { wall: woodP, roof: deckP }, 4300 + i, { y: 2.2 }));
     for (const sx of [-1, 1]) for (const sz of [-1, 0, 1]) G.add(standing(plan(0.25, 0.25), 2.2, { wall: woodP, roof: woodP }, 4310, { x: sx * (w / 2 - 0.2), z: sz * (d / 2 - 0.2) }));
     for (let k = 0; k <= 6; k++) G.add(standing(plan(0.1, 0.1), 0.7, { wall: woodP, roof: woodP }, 4320, { x: -w / 2 + 0.05, y: 2.5, z: -d / 2 + k * d / 6 }));
@@ -93,9 +94,15 @@ const willowPts = (h) => P2.fromDrawing((g) => { D.rect(g, -0.12, 0, 0.24, h * 0
 const willowP = (P) => { const { box } = P; feltBase(P, '#8aa858', 0.12); P.layer((g) => { g.fillStyle = '#4e3a2a'; g.fillRect(-0.12, box.y0 - 1, 0.24, box.h * 0.5); }, '#4e3a2a', { lip: 0.5 }); P.layer((g) => { g.fillStyle = '#a8c070'; for (let x = box.x0; x < box.x1; x += 0.3) g.fillRect(x, box.y0 + box.h * 0.25, 0.08, box.h * 0.6); }, '#a8c070', { lip: 0.5 }); P.innerShade('#2a3a1a', { alpha: 0.28, blurPx: 6 }); };
 for (let i = 0; i < 18; i++) { rnd = P2.rng(4800 + i); const z = -84 + i * 10 + rnd() * 3;
   if (Math.abs(z - BRIDGE_Z) < 5) continue;
-  if (i % 2) K.STANDING.push(popup(willowPts(6 + rnd() * 1.5), willowP, { x: -RW - 3, z, yaw: Math.PI, solid: 1.2, res: 0.7 }));
-  else { const [pts, paint] = K.sakura(Math.floor(rnd() * 5)); K.STANDING.push(popup(pts, paint, { x: -RW - 3.5, z, yaw: Math.PI, scale: 0.9, solid: 1.2, res: 0.7 })); } }
+  if (i % 3 === 1) K.STANDING.push(popup(willowPts(6 + rnd() * 1.5), willowP, { x: -RW - 3, z, yaw: Math.PI, solid: 1.2, res: 0.7 }));
+  else { const [pts, paint] = K.sakura(Math.floor(rnd() * 5)); K.STANDING.push(popup(pts, paint, { x: -RW - 3.5, z, yaw: Math.PI, scale: 1.25, solid: 1.2, res: 0.7 })); } }
+// a second row of cherries along the east path, and a few on the west bank by the bridge
+for (let i = 0; i < 17; i++) { rnd = P2.rng(4860 + i); const z = -80 + i * 10 + rnd() * 3;
+  if (Math.abs(z - BRIDGE_Z) < 5) continue;
+  const [pts, paint] = K.sakura(Math.floor(rnd() * 5)); K.STANDING.push(popup(pts, paint, { x: -RW - 8.2, z, yaw: Math.PI, scale: 1.1 + rnd() * 0.3, solid: 1.2, res: 0.7 })); }
+for (const dz of [-7, 7]) { const [pts, paint] = K.sakura(dz > 0 ? 1 : 3); K.STANDING.push(popup(pts, paint, { x: RW + 4.2, z: BRIDGE_Z + dz, yaw: Math.PI, scale: 1.2, solid: 1.2, res: 0.7 })); }
 for (let i = 0; i < 14; i++) { rnd = P2.rng(4900 + i); const z = -84 + i * 12.5;
+  if (Math.abs(z - BRIDGE_Z) < 6) continue;
   if (rnd() < 0.5) popup(null, null, { node: K.house(4900 + i, { w: 7, d: 5, wallH: 3, roofH: 1.3 }), height: 5, x: -RW - 13, z, yaw: -Math.PI / 2, solid: 3, res: 0.6 });
   else { const h = 4 + rnd() * 4; popup(null, null, { node: K.block(4900 + i, { w: 6, d: 6, h, col: ['#e2dcd0', '#d2ccc0', '#ece6da'][i % 3] }), height: h, x: -RW - 13, z, yaw: 0, level: true, res: 0.6 }); } }
 const hill = (col) => (P) => { feltBase(P, col, 0.1); P.marks('dab', { color: P2.shade(col, -0.22), alpha: 0.35, size: 0.06, density: 0.6 }); P.innerShade(P2.shade(col, -0.6), { alpha: 0.26, blurPx: 10 }); };
@@ -104,11 +111,12 @@ for (const [x, z, w, h, col] of [[-30, 88, 100, 22, '#6f8a4a'], [40, 86, 90, 16,
 
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 42, wind: [0.4, 0.2], box: { w: 40, d: 34, h: 12 } });
 life.flock({ size: 5, every: 5, height: 10, colors: ['#f6f4ee', '#e8e6e0'] });
+life.fallers({ count: 40, colors: [JC.sakura, JC.sakuraB, '#ffffff'], cut: 'leaf', size: [0.12, 0.2] });
 
 const trainS = () => 0;
 const CUTS = [3.2];
 const shot = (t) => {
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = -46 + 18 * u; return { tgt: [2.5, 2, z + 12], azim: Math.PI + 0.3, pitchDeg: 19 - 3 * u, dist: 32, deep: true }; }
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t), z = -46 + 18 * u; return { tgt: [-2.5, 2.5, z + 12], azim: Math.PI + 0.12, pitchDeg: 19 - 3 * u, dist: 38, deep: true }; }
   const u = ease(CUTS[0], LEN, t); return { tgt: [RW + 3, 2.4, 2 + 12 * u], azim: Math.PI + 1.05 - 0.1 * u, pitchDeg: 20, dist: 32, deep: true };
 };
 runFilm(H, K, { LEN, CUTS, shot, trainS, ENG: null, ENGINE_Z: 0, steam: null, life, reveal: { z0: -70, z1: 80, start: 0.0, dur: 1.4 } });

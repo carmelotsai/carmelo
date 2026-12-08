@@ -194,7 +194,7 @@ export function createKansaiKit(H, line) {
   }
 
   // ---- the airliner: a white twin-jet, a navy cheatline and tail, no airline's name -----------------------------------
-  function airliner(seed = 8800, { L = 16, R = 1.0 } = {}) {
+  function airliner(seed = 8800, { L = 16, R = 1.0, gear = true } = {}) {
     const G = new H.THREE.Group(), sec = (r) => P2.shape.ngon(14, r).map(([x, y]) => [x, y + r]);
     const paintFus = (P) => { const { box } = P; feltBase(P, '#f6f6f2', 0.05);   // a lying prism: across the print runs round the body, along it runs nose to tail
       P.layer((g) => { g.fillStyle = '#1f3a6e'; for (const f of [0.2, 0.7]) g.fillRect(box.x0 + box.w * f, box.y0 - 1, box.w * 0.035, box.h + 2); }, '#1f3a6e', { lip: 0.6 });   // the cheatline down each side
@@ -213,6 +213,16 @@ export function createKansaiKit(H, line) {
     const fin = P2.fromDrawing((g) => D.poly(g, [[-1.8, 0], [0.6, 0], [1.8, 3.6], [0.8, 3.6]]), { w: 4.0, h: 3.8, name: 'fin' });
     G.add(card(fin, (P) => { navy(P); P.layer((g) => { g.fillStyle = '#f2f2ee'; g.beginPath(); g.arc(0.4, P.box.y0 + 2.0, 0.55, 0, 7); g.fill(); }, '#f2f2ee', { lip: 0.5 }); }, seed + 6, { y: R * 1.7, z: -L / 2 - 1.0, ry: Math.PI / 2 }));
     for (const sx of [-1, 1]) G.add(K.lying(sec(0.45), 1.8, { wall: (P) => { feltBase(P, '#d8dce0', 0.06); P.layer((g) => { g.fillStyle = '#1f3a6e'; g.fillRect(P.box.x0 - 1, P.box.y1 - P.box.h * 0.15, P.box.w + 2, P.box.h * 0.15); }, '#1f3a6e', { lip: 0.5 }); }, roof: (P) => feltBase(P, '#2a2e32', 0.06) }, seed + 7, { x: sx * 3.0, y: -0.35, z: 0.4 }));   // the engines under the wings
+    if (gear) {                                                                           // the undercarriage: struts and black tyres, down to y = -1.15 R
+      const GH = 1.15 * R, strut = (P) => { feltBase(P, '#c8ccd0', 0.06); P.innerShade('#2a2e32', { alpha: 0.25, blurPx: 3 }); };
+      const tyre = (P) => { const { box } = P; feltBase(P, '#22252a', 0.06); P.layer((g) => { g.fillStyle = '#9aa0a6'; g.beginPath(); g.arc((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, Math.min(box.w, box.h) * 0.22, 0, 7); g.fill(); }, '#9aa0a6', { lip: 0.4 }); };
+      const wheel = (x, z, r, s) => { const w = standing(P2.shape.ngon(14, r), 0.26 * R, { wall: tyre, roof: tyre }, s, { x: x + 0.13 * R, y: -GH + r, z }); w.rotation.z = Math.PI / 2; G.add(w); };
+      for (const sx of [-1, 1]) { const x = sx * 1.25 * R, z = 1.0 * R;
+        G.add(standing(plan(0.16 * R, 0.16 * R), GH, { wall: strut, roof: strut }, seed + 20, { x, y: -GH + 0.1, z }));
+        for (const dz of [-0.36, 0.36]) for (const dx of [-0.17, 0.17]) wheel(x + dx * R, z + dz * R, 0.3 * R, seed + 21); }
+      G.add(standing(plan(0.12 * R, 0.12 * R), GH, { wall: strut, roof: strut }, seed + 22, { y: -GH + 0.1, z: L / 2 - 1.6 * R }));
+      for (const dx of [-0.15, 0.15]) wheel(dx * R, L / 2 - 1.6 * R, 0.22 * R, seed + 23);
+    }
     return G;
   }
 
