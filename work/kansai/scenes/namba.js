@@ -115,7 +115,7 @@ H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn }) => {
   hall.add(standing(plan(10.5, 8.5), 0.4, { wall: K.paintKawara, roof: K.paintKawara }, 9403, { y: 4.0, roof: 'pyramid', roofH: 2.6 }));
   popup(null, null, { node: hall, height: 7, x: 12, z: 10, yaw: -0.35, level: true, solid: 4 });
   K.jpSign('難波八阪神社', 'なんばやさかじんじゃ', 'Namba Yasaka Shrine', -6.2, -14, { yaw: Math.PI + 0.3, scale: 0.8, stripe: JC.vermDeep });
-  for (const [x, z] of [[-11, -8], [-12, 6], [11, -6], [-10, 22], [10, 26], [-14, -14], [14, -14]]) { rnd = P2.rng(9500 + x * 3 + z); const [pts, paint] = K.greenTree(Math.floor(rnd() * 6)); K.STANDING.push(popup(pts, paint, { x, z, yaw: Math.PI, scale: 1.2 + rnd() * 0.3, solid: 1.5, res: 0.6 })); }
+  for (const [x, z] of [[-11, -8], [-12, 6], [-10, 22], [10, 26], [-14, -14], [14, -14]]) { rnd = P2.rng(9500 + x * 3 + z); const [pts, paint] = K.greenTree(Math.floor(rnd() * 6)); K.STANDING.push(popup(pts, paint, { x, z, yaw: Math.PI, scale: 1.2 + rnd() * 0.3, solid: 1.5, res: 0.6 })); }
   for (let i = 0; i < 10; i++) { rnd = P2.rng(9600 + i); K.person(9600 + i, { x: (rnd() - 0.5) * 10, z: -14 + rnd() * 26, yaw: Math.PI + (rnd() - 0.5) * 0.8 }); }
 }
 
