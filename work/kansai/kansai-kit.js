@@ -194,8 +194,8 @@ export function createKansaiKit(H, line) {
   }
 
   // ---- the airliner: a white twin-jet in a red-and-white style, red sharklets and a red sun on the tail, no airline's name ----
-  function airliner(seed = 8800, { L = 16, R = 1.0, gear = true } = {}) {
-    const G = new H.THREE.Group(), sec = (r) => P2.shape.ngon(14, r).map(([x, y]) => [x, y + r]), RED = '#d8202a';
+  function airliner(seed = 8800, { L = 16, R = 1.0, gear = true, tail = '#d8202a', finCol = '#f4f4f2' } = {}) {
+    const G = new H.THREE.Group(), sec = (r) => P2.shape.ngon(14, r).map(([x, y]) => [x, y + r]), RED = tail;
     const paintFus = (P) => { const { box } = P; feltBase(P, '#f8f8f6', 0.04);   // a lying prism: across the print runs round the body, along it runs nose to tail
       P.layer((g) => { g.fillStyle = '#2e3a46'; for (const f of [0.255, 0.755]) for (let y = box.y0 + box.h * 0.12; y < box.y1 - box.h * 0.1; y += box.h * 0.028) g.fillRect(box.x0 + box.w * f, y, box.w * 0.014, box.h * 0.012); }, '#2e3a46', { lip: 0.3 });   // the cabin windows
       P.layer((g) => { g.fillStyle = '#c8ccd0'; for (const f of [0.03, 0.47, 0.53, 0.97]) g.fillRect(box.x0 + box.w * f, box.y0, box.w * 0.006, box.h); }, '#c8ccd0', { lip: 0.3 });
@@ -217,7 +217,7 @@ export function createKansaiKit(H, line) {
     G.add(card(tailplane, white, seed + 5, { y: R * 1.1, z: -L / 2 - 0.6, rx: -Math.PI / 2 }));
     for (const sd of [1, -1]) {                                                           // one fin card per side, so each shows its red sun the right way round
       const fin = P2.fromDrawing((g) => D.poly(g, [[-1.8 * sd, 0], [0.6 * sd, 0], [1.8 * sd, 3.6], [0.8 * sd, 3.6]]), { w: 4.0, h: 3.8, name: 'fin' });
-      G.add(card(fin, (P) => { white(P); P.layer((g) => { g.fillStyle = RED; g.beginPath(); g.arc(0.42 * sd, P.box.y0 + 1.9, 0.78, 0, 7); g.fill(); }, RED, { lip: 0.5 }); }, seed + 6 + (sd < 0 ? 30 : 0), { x: 0.03 * sd, y: R * 1.7, z: -L / 2 - 1.0, ry: sd * Math.PI / 2 }));
+      G.add(card(fin, (P) => { feltBase(P, finCol, 0.05); P.innerShade('#22303a', { alpha: 0.18, blurPx: 5 }); P.layer((g) => { g.fillStyle = RED; g.beginPath(); g.arc(0.42 * sd, P.box.y0 + 1.9, 0.78, 0, 7); g.fill(); }, RED, { lip: 0.5 }); }, seed + 6 + (sd < 0 ? 30 : 0), { x: 0.03 * sd, y: R * 1.7, z: -L / 2 - 1.0, ry: sd * Math.PI / 2 }));
     }
     for (const sx of [-1, 1]) G.add(K.lying(sec(0.45), 1.8, { wall: (P) => { feltBase(P, '#f0f0ee', 0.05); P.layer((g) => { g.fillStyle = '#9aa0a6'; g.fillRect(P.box.x0 - 1, P.box.y1 - P.box.h * 0.08, P.box.w + 2, P.box.h * 0.08); }, '#9aa0a6', { lip: 0.4 }); }, roof: (P) => feltBase(P, '#2a2e32', 0.06) }, seed + 7, { x: sx * 3.0, y: -0.35, z: 0.4 }));   // the engines under the wings
     if (gear) {                                                                           // the undercarriage: struts and black tyres, down to y = -1.15 R
