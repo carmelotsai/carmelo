@@ -193,26 +193,33 @@ export function createKansaiKit(H, line) {
     if (y) p.group.position.y += y; return p;
   }
 
-  // ---- the airliner: a white twin-jet, a navy cheatline and tail, no airline's name -----------------------------------
+  // ---- the airliner: a white twin-jet in a red-and-white style, red sharklets and a red sun on the tail, no airline's name ----
   function airliner(seed = 8800, { L = 16, R = 1.0, gear = true } = {}) {
-    const G = new H.THREE.Group(), sec = (r) => P2.shape.ngon(14, r).map(([x, y]) => [x, y + r]);
-    const paintFus = (P) => { const { box } = P; feltBase(P, '#f6f6f2', 0.05);   // a lying prism: across the print runs round the body, along it runs nose to tail
-      P.layer((g) => { g.fillStyle = '#1f3a6e'; for (const f of [0.2, 0.7]) g.fillRect(box.x0 + box.w * f, box.y0 - 1, box.w * 0.035, box.h + 2); }, '#1f3a6e', { lip: 0.6 });   // the cheatline down each side
-      P.layer((g) => { g.fillStyle = '#2e3a46'; for (const f of [0.255, 0.755]) for (let y = box.y0 + box.h * 0.12; y < box.y1 - box.h * 0.1; y += box.h * 0.03) g.fillRect(box.x0 + box.w * f, y, box.w * 0.014, box.h * 0.014); }, '#2e3a46', { lip: 0.3 });   // the cabin windows
-      P.innerShade('#22303a', { alpha: 0.2, blurPx: 6 }); };
-    const white = (P) => { feltBase(P, '#f2f2ee', 0.05); P.innerShade('#22303a', { alpha: 0.2, blurPx: 5 }); };
-    const navy = (P) => { feltBase(P, '#1f3a6e', 0.08); P.innerShade('#0a1020', { alpha: 0.25, blurPx: 5 }); };
+    const G = new H.THREE.Group(), sec = (r) => P2.shape.ngon(14, r).map(([x, y]) => [x, y + r]), RED = '#d8202a';
+    const paintFus = (P) => { const { box } = P; feltBase(P, '#f8f8f6', 0.04);   // a lying prism: across the print runs round the body, along it runs nose to tail
+      P.layer((g) => { g.fillStyle = '#2e3a46'; for (const f of [0.255, 0.755]) for (let y = box.y0 + box.h * 0.12; y < box.y1 - box.h * 0.1; y += box.h * 0.028) g.fillRect(box.x0 + box.w * f, y, box.w * 0.014, box.h * 0.012); }, '#2e3a46', { lip: 0.3 });   // the cabin windows
+      P.layer((g) => { g.fillStyle = '#c8ccd0'; for (const f of [0.03, 0.47, 0.53, 0.97]) g.fillRect(box.x0 + box.w * f, box.y0, box.w * 0.006, box.h); }, '#c8ccd0', { lip: 0.3 });
+      P.innerShade('#22303a', { alpha: 0.18, blurPx: 6 }); };
+    const white = (P) => { feltBase(P, '#f4f4f2', 0.05); P.innerShade('#22303a', { alpha: 0.18, blurPx: 5 }); };
+    const red = (P) => { feltBase(P, RED, 0.06); P.innerShade('#5a0a0e', { alpha: 0.25, blurPx: 4 }); };
+    const dark = (P) => { feltBase(P, '#2a3038', 0.06); };
     G.add(K.lying(sec(R), L, { wall: paintFus, roof: white }, seed, { y: 0, z: -L / 2 }));
-    G.add(K.lying(sec(R * 0.72), 1.4, { wall: white, roof: navy }, seed + 1, { y: R * 0.28, z: L / 2 }));   // the nose, tapering
-    G.add(K.lying(sec(R * 0.4), 0.8, { wall: navy, roof: navy }, seed + 2, { y: R * 0.6, z: L / 2 + 1.4 }));
+    G.add(K.lying(sec(R * 0.72), 1.4, { wall: white, roof: white }, seed + 1, { y: R * 0.28, z: L / 2 }));   // the nose, tapering
+    G.add(K.lying(sec(R * 0.4), 0.8, { wall: white, roof: white }, seed + 2, { y: R * 0.6, z: L / 2 + 1.4 }));
+    G.add(card(P2.fromDrawing((g) => D.rect(g, -0.5 * R, 0, 1.0 * R, 0.22 * R), { w: 1.1 * R, h: 0.3 * R, name: 'cockpit' }), dark, seed + 9, { y: R * 1.35, z: L / 2 + 1.0, rx: -0.5 }));   // the cockpit windows
     G.add(K.lying(sec(R * 0.6), 2.2, { wall: white, roof: white }, seed + 3, { y: R * 0.55, z: -L / 2 - 2.2 }));   // the tail cone
+    const wingP = (P) => { const { box } = P; white(P); P.layer((g) => { g.fillStyle = RED; g.fillRect(box.x0 - 1, box.y0 - 1, box.w * 0.035 + 1, box.h + 2); g.fillRect(box.x1 - box.w * 0.035, box.y0 - 1, box.w * 0.035 + 1, box.h + 2); }, RED, { lip: 0.5 }); };
     const wing = P2.fromDrawing((g) => D.poly(g, [[-0.1, 0], [0.1, 0], [7.6, 4.0], [7.6, 4.8], [6.8, 4.8], [0.1, 3.4], [-0.1, 3.4], [-6.8, 4.8], [-7.6, 4.8], [-7.6, 4.0]]), { w: 15.8, h: 5.0, name: 'wings' });
-    G.add(card(wing, white, seed + 4, { y: R * 0.55, z: 2.1, rx: -Math.PI / 2 }));
+    G.add(card(wing, wingP, seed + 4, { y: R * 0.55, z: 2.1, rx: -Math.PI / 2 }));
+    const sharklet = P2.fromDrawing((g) => D.poly(g, [[-0.5, 0], [0.4, 0], [0.9, 1.3], [0.55, 1.3]]), { w: 2.0, h: 1.5, name: 'sharklet' });
+    for (const sx of [-1, 1]) G.add(card(sharklet, (P) => { const { box } = P; white(P); P.layer((g) => { const gr = g.createLinearGradient(0, box.y0, 0, box.y1); gr.addColorStop(0, 'rgba(216,32,42,0)'); gr.addColorStop(0.45, RED); gr.addColorStop(1, RED); g.fillStyle = gr; g.fillRect(box.x0 - 1, box.y0, box.w + 2, box.h + 1); }, RED, { lip: 0.4 }); }, seed + 10, { x: sx * 7.55, y: R * 0.55, z: 2.1 - 4.4, ry: Math.PI / 2 }));
     const tailplane = P2.fromDrawing((g) => D.poly(g, [[-0.1, 0], [0.1, 0], [3.0, 1.6], [3.0, 2.1], [0.1, 1.6], [-0.1, 1.6], [-3.0, 2.1], [-3.0, 1.6]]), { w: 6.4, h: 2.3, name: 'tailplane' });
     G.add(card(tailplane, white, seed + 5, { y: R * 1.1, z: -L / 2 - 0.6, rx: -Math.PI / 2 }));
-    const fin = P2.fromDrawing((g) => D.poly(g, [[-1.8, 0], [0.6, 0], [1.8, 3.6], [0.8, 3.6]]), { w: 4.0, h: 3.8, name: 'fin' });
-    G.add(card(fin, (P) => { navy(P); P.layer((g) => { g.fillStyle = '#f2f2ee'; g.beginPath(); g.arc(0.4, P.box.y0 + 2.0, 0.55, 0, 7); g.fill(); }, '#f2f2ee', { lip: 0.5 }); }, seed + 6, { y: R * 1.7, z: -L / 2 - 1.0, ry: Math.PI / 2 }));
-    for (const sx of [-1, 1]) G.add(K.lying(sec(0.45), 1.8, { wall: (P) => { feltBase(P, '#d8dce0', 0.06); P.layer((g) => { g.fillStyle = '#1f3a6e'; g.fillRect(P.box.x0 - 1, P.box.y1 - P.box.h * 0.15, P.box.w + 2, P.box.h * 0.15); }, '#1f3a6e', { lip: 0.5 }); }, roof: (P) => feltBase(P, '#2a2e32', 0.06) }, seed + 7, { x: sx * 3.0, y: -0.35, z: 0.4 }));   // the engines under the wings
+    for (const sd of [1, -1]) {                                                           // one fin card per side, so each shows its red sun the right way round
+      const fin = P2.fromDrawing((g) => D.poly(g, [[-1.8 * sd, 0], [0.6 * sd, 0], [1.8 * sd, 3.6], [0.8 * sd, 3.6]]), { w: 4.0, h: 3.8, name: 'fin' });
+      G.add(card(fin, (P) => { white(P); P.layer((g) => { g.fillStyle = RED; g.beginPath(); g.arc(0.42 * sd, P.box.y0 + 1.9, 0.78, 0, 7); g.fill(); }, RED, { lip: 0.5 }); }, seed + 6 + (sd < 0 ? 30 : 0), { x: 0.03 * sd, y: R * 1.7, z: -L / 2 - 1.0, ry: sd * Math.PI / 2 }));
+    }
+    for (const sx of [-1, 1]) G.add(K.lying(sec(0.45), 1.8, { wall: (P) => { feltBase(P, '#f0f0ee', 0.05); P.layer((g) => { g.fillStyle = '#9aa0a6'; g.fillRect(P.box.x0 - 1, P.box.y1 - P.box.h * 0.08, P.box.w + 2, P.box.h * 0.08); }, '#9aa0a6', { lip: 0.4 }); }, roof: (P) => feltBase(P, '#2a2e32', 0.06) }, seed + 7, { x: sx * 3.0, y: -0.35, z: 0.4 }));   // the engines under the wings
     if (gear) {                                                                           // the undercarriage: struts and black tyres, down to y = -1.15 R
       const GH = 1.15 * R, strut = (P) => { feltBase(P, '#c8ccd0', 0.06); P.innerShade('#2a2e32', { alpha: 0.25, blurPx: 3 }); };
       const tyre = (P) => { const { box } = P; feltBase(P, '#22252a', 0.06); P.layer((g) => { g.fillStyle = '#9aa0a6'; g.beginPath(); g.arc((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, Math.min(box.w, box.h) * 0.22, 0, 7); g.fill(); }, '#9aa0a6', { lip: 0.4 }); };
