@@ -162,21 +162,40 @@ export function createKansaiKit(H, line) {
   const maple = roundTree([JC.maple, JC.mapleB, JC.mapleC], 400);
   const sakura = roundTree([JC.sakura, JC.sakuraB, '#f6d0d8'], 450);
   const greenTree = roundTree(['#6f8a4a', '#5a7a40', '#7f9a52'], 500);
+  const ginkgo = roundTree(['#e8c040', '#dcb032', '#f0d258'], 550);
+  // the Japanese black pine of temple grounds: a leaning trunk and flat, layered clouds of needles
+  const pine = (i) => { const r = P2.rng(600 + i), h = 7 + i * 0.6, lean = (r() - 0.5) * 1.6;
+    const pads = []; for (let k = 0; k < 5; k++) { const y = h * (0.42 + k * 0.13), x = lean * (y / h) + (k % 2 ? 1 : -1) * (0.8 + r() * 0.9); pads.push([x, y, 2.4 - k * 0.25 + r() * 0.5, 0.6 + r() * 0.15]); }
+    const pts = P2.fromDrawing((g) => { D.poly(g, [[-0.22, 0], [0.22, 0], [lean + 0.1, h * 0.95], [lean - 0.1, h * 0.95]]); for (const [x, y, rx, ry] of pads) { D.ell(g, x, y, rx, ry); D.poly(g, [[lean * (y / h) - 0.06, y - 0.4], [lean * (y / h) + 0.06, y - 0.4], [x, y + 0.05], [x, y - 0.1]]); } }, { w: 12, h: h + 1.8, name: 'pine' });
+    const paint = (P) => { const { box } = P; feltBase(P, JC.pine, 0.12);
+      P.layer((g) => { g.fillStyle = '#6a4a32'; g.beginPath(); g.moveTo(-0.22, box.y0 - 1); g.lineTo(0.22, box.y0 - 1); g.lineTo(lean + 0.12, box.y0 + h * 0.95); g.lineTo(lean - 0.12, box.y0 + h * 0.95); g.fill(); }, '#4e3a2a', { lip: 0.5 });
+      P.layer((g) => { g.fillStyle = JC.pine; for (const [x, y, rx, ry] of pads) { g.beginPath(); g.ellipse(x, box.y0 + y, rx, ry, 0, 0, 7); g.fill(); } g.fillStyle = '#5a7a4e'; for (const [x, y, rx, ry] of pads) { g.beginPath(); g.ellipse(x, box.y0 + y + ry * 0.35, rx * 0.8, ry * 0.4, 0, 0, 7); g.fill(); } }, '#2e4430', { lip: 0.6 });
+      P.innerShade('#1a2a1a', { alpha: 0.3, blurPx: 6 }); };
+    return [pts, paint]; };
 
   // the deer of Nara: a little brown card with a white-spotted back and a white tail
   const deerPts = (antlers) => P2.fromDrawing((g) => {
-    D.ell(g, 0, 0.98, 0.64, 0.3);                                                    // the body
-    for (const [x, w] of [[-0.5, 0.11], [-0.36, 0.1], [0.34, 0.1], [0.48, 0.11]]) D.poly(g, [[x - w / 2, 1.0], [x + w / 2, 1.0], [x + w * 0.3, 0], [x - w * 0.3, 0]]);   // legs, tapering
-    D.poly(g, [[0.36, 0.98], [0.62, 1.08], [0.84, 1.48], [0.64, 1.56]]);              // the neck
-    D.ell(g, 0.8, 1.55, 0.17, 0.12); D.ell(g, 0.98, 1.49, 0.1, 0.07);                // head, muzzle
-    D.ell(g, 0.66, 1.68, 0.12, 0.05);                                                // the ear
-    D.ell(g, -0.64, 1.08, 0.07, 0.09);                                               // the tail
-    if (antlers) { D.poly(g, [[0.76, 1.62], [0.8, 1.62], [0.7, 2.02], [0.67, 2.02]]); D.poly(g, [[0.73, 1.84], [0.75, 1.81], [0.58, 1.95], [0.56, 1.93]]); }
-  }, { w: 2.4, h: 2.15, name: 'deer' });
-  const paintDeer = (P) => { const { box } = P; feltBase(P, '#b07e4c', 0.1);
-    P.layer((g) => { g.fillStyle = '#f2e8d4'; const q = P2.rng(7); for (let k = 0; k < 11; k++) { g.beginPath(); g.arc(-0.45 + q() * 0.9, box.y0 + 1.08 + q() * 0.14, 0.035, 0, 7); g.fill(); } g.beginPath(); g.ellipse(-0.6, box.y0 + 1.02, 0.09, 0.12, 0, 0, 7); g.fill(); g.fillRect(-0.4, box.y0 + 0.74, 0.8, 0.06); g.beginPath(); g.ellipse(1.0, box.y0 + 1.47, 0.07, 0.04, 0, 0, 7); g.fill(); }, '#f2e8d4', { lip: 0.4 });
-    P.layer((g) => { g.fillStyle = '#2a2018'; g.beginPath(); g.arc(1.07, box.y0 + 1.5, 0.03, 0, 7); g.fill(); g.beginPath(); g.arc(0.84, box.y0 + 1.58, 0.028, 0, 7); g.fill(); for (const x of [-0.5, -0.36, 0.34, 0.48]) g.fillRect(x - 0.035, box.y0 - 1, 0.07, 1.06); }, '#2a2018', { lip: 0.3 });
-    P.innerShade('#3a2410', { alpha: 0.28, blurPx: 4 }); };
+    D.ell(g, 0, 1.0, 0.66, 0.33);                                                    // the body, deep in the chest
+    D.ell(g, 0.36, 1.04, 0.3, 0.32);                                                 // the shoulder
+    for (const [x, w] of [[-0.5, 0.15], [-0.34, 0.13], [0.32, 0.13], [0.48, 0.15]]) D.poly(g, [[x - w / 2, 1.02], [x + w / 2, 1.02], [x + w * 0.24, 0], [x - w * 0.24, 0]]);   // legs, tapering
+    D.poly(g, [[0.34, 1.12], [0.62, 1.0], [0.88, 1.5], [0.6, 1.6]]);                  // the neck
+    D.ell(g, 0.82, 1.58, 0.19, 0.14); D.ell(g, 1.02, 1.5, 0.12, 0.08);               // head, muzzle
+    D.poly(g, [[0.68, 1.66], [0.44, 1.82], [0.4, 1.76], [0.66, 1.6]]);               // the ears, out to the side
+    D.poly(g, [[0.78, 1.7], [0.7, 1.92], [0.64, 1.88], [0.72, 1.66]]);
+    D.ell(g, -0.66, 1.1, 0.08, 0.11);                                                // the tail
+    if (antlers) { for (const [x0, lean] of [[0.8, 0.06], [0.86, 0.16]]) { D.poly(g, [[x0 - 0.03, 1.68], [x0 + 0.03, 1.68], [x0 - 0.06 + lean, 2.25], [x0 - 0.11 + lean, 2.25]]); D.poly(g, [[x0 - 0.06 + lean * 0.5, 1.92], [x0 - 0.03 + lean * 0.5, 1.95], [x0 + 0.16 + lean, 2.08], [x0 + 0.13 + lean, 2.11]]); } }
+  }, { w: 2.5, h: 2.4, name: 'deer' });
+  const paintDeer = (P) => { const { box } = P; feltBase(P, '#b8743c', 0.1);
+    P.layer((g) => { g.fillStyle = '#d29a5c'; g.beginPath(); g.ellipse(0.05, box.y0 + 1.12, 0.6, 0.16, 0, 0, 7); g.fill(); }, '#d29a5c', { lip: 0.3 });   // the sunlit back
+    P.layer((g) => { g.fillStyle = '#f4ead6'; const q = P2.rng(7); for (let k = 0; k < 26; k++) { const x = -0.55 + q() * 1.05; g.beginPath(); g.arc(x, box.y0 + 1.04 + q() * 0.2 - Math.abs(x) * 0.06, 0.028 + q() * 0.014, 0, 7); g.fill(); }
+      g.beginPath(); g.ellipse(-0.6, box.y0 + 1.04, 0.1, 0.15, 0, 0, 7); g.fill();                         // the white rump
+      g.beginPath(); g.ellipse(0, box.y0 + 0.74, 0.46, 0.08, 0, 0, 7); g.fill();                         // the pale belly
+      g.beginPath(); g.ellipse(0.6, box.y0 + 1.78, 0.08, 0.03, 0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(1.0, box.y0 + 1.45, 0.08, 0.035, 0, 0, 7); g.fill(); }, '#f4ead6', { lip: 0.4 });
+    P.layer((g) => { g.fillStyle = '#2a2018'; g.beginPath(); g.arc(1.11, box.y0 + 1.51, 0.04, 0, 7); g.fill(); g.beginPath(); g.arc(0.86, box.y0 + 1.6, 0.032, 0, 7); g.fill();
+      g.strokeStyle = '#2a2018'; g.lineWidth = 0.025; g.beginPath(); g.arc(-0.6, box.y0 + 1.04, 0.12, 2.2, 4.4); g.stroke();
+      for (const x of [-0.5, -0.34, 0.32, 0.48]) g.fillRect(x - 0.04, box.y0 - 1, 0.08, 1.07); }, '#2a2018', { lip: 0.3 });
+    P.layer((g) => { g.fillStyle = '#c89a6a'; g.fillRect(0.55, box.y0 + 1.95, 0.5, 0.4); }, '#c89a6a', { lip: 0.2 });   // velvet antlers, if any
+    P.innerShade('#3a2410', { alpha: 0.26, blurPx: 4 }); };
 
   // people: a little standing or sitting figure, front-on, coloured clothes, dark trousers, a face and dark hair
   const personPts = (sit = false) => P2.fromDrawing((g) => {
@@ -233,5 +252,5 @@ export function createKansaiKit(H, line) {
     return G;
   }
 
-  return { ...K, JC, LIVERY, airliner, text, car, emu, CAR_L, catenary, jpSign, house, block, paintKawara, paintMachiya, paintTower, roofFlat, toriiPts, paintTorii, pagoda, maple, sakura, greenTree, deerPts, paintDeer, personPts, paintPerson, person, CLOTHES };
+  return { ...K, JC, LIVERY, airliner, text, car, emu, CAR_L, catenary, jpSign, house, block, paintKawara, paintMachiya, paintTower, roofFlat, toriiPts, paintTorii, pagoda, maple, sakura, greenTree, ginkgo, pine, deerPts, paintDeer, personPts, paintPerson, person, CLOTHES };
 }

@@ -1,6 +1,6 @@
 // Segment 2 of the Kansai film: 京都駅 Kyoto Station. The airport express runs north into Kyoto past the long grey
 // grid of the station building, and ahead, across the street, the white candle of Kyoto Tower stands over the low city,
-// the Higashiyama hills behind. Northbound: the train runs UP the frame.
+// the Higashiyama hills behind. Coming from Osaka the train runs DOWN the frame toward us, then right along the station.
 //
 // PAPER SPEC
 // BRIEF    tracks up the middle, platforms, the station's glass-and-steel wall on the right, the tower ahead.
@@ -14,7 +14,7 @@ import { createKansaiKit, KLIGHT, KLENS } from '../kansai-kit.js';
 import { runFilm, ease } from './film.js';
 
 const tX = () => 0, tDir = () => 0;
-const ENGINE_Z = -26, LEN = 6.0, TOWER = [-31, 22], STX = -14;
+const ENGINE_Z = 28, LEN = 6.0, TOWER = [-31, 22], STX = -14;
 const H = createHarness({
   ground: '#b8b2a4', stock: '#f4efe4',
   bounds: { x0: -70, x1: 70, z0: -90, z1: 90 },
@@ -90,13 +90,16 @@ for (const [x, z, w, h, col] of [[-30, 88, 90, 14, '#9aac8a'], [40, 86, 90, 18, 
 
 // ---- the train ------------------------------------------------------------------------------------------------------------
 const ENG = K.emu(ENGINE_Z, { livery: 'express', cars: 5 });
-const trainS = K.motion({ speed: 6.5, accel: 50, start: 0 });
+const trainF = K.motion({ speed: 6.5, accel: 50, start: 0 }), trainS = (t) => -trainF(t);
+// the train comes from Osaka, so it runs the other way (down the line, to the right in the station shot): mirror the cars about the nose
+for (const p of K.TRAIN) p.z = 2 * ENGINE_Z - p.z;
+const onFrame = () => { for (const p of K.TRAIN) p.h.group.rotation.y = Math.PI; };
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 4, seed: 22, wind: [0.3, 0.2], box: { w: 40, d: 34, h: 14 } });
 life.flock({ size: 5, every: 6, height: 15, colors: ['#3a3040', '#4a3a44'] });
 const CUTS = [3.0];
 const shot = (t) => {
   const z = ENGINE_Z + trainS(t);
-  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t); return { tgt: [-15, 10, z + 18], azim: Math.PI - 0.45 + 0.08 * u, pitchDeg: 24 - 3 * u, dist: 80 - 6 * u, deep: true }; }
-  const u = ease(CUTS[0], LEN, t); const zc = ENGINE_Z + trainS(CUTS[0]); return { tgt: [-12, 9 + 1.5 * u, zc + 14 + 4 * u], azim: Math.PI / 2 + 0.55 - 0.1 * u, pitchDeg: 22 - 2 * u, dist: 74 - 6 * u, deep: true };
+  if (t < CUTS[0]) { const u = ease(0, CUTS[0], t); return { tgt: [-9, 9, 14 - 6 * u], azim: Math.PI - 0.45 + 0.08 * u, pitchDeg: 24 - 3 * u, dist: 80 - 6 * u, deep: true }; }
+  const u = ease(CUTS[0], LEN, t); return { tgt: [-12, 9 + 1.5 * u, 11.5 - 4 * u], azim: Math.PI / 2 + 0.55 - 0.1 * u, pitchDeg: 22 - 2 * u, dist: 74 - 6 * u, deep: true };
 };
-runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: null, life, reveal: { z0: -40, z1: 80, start: 0.05, dur: 1.8 } });
+runFilm(H, K, { LEN, CUTS, shot, trainS, ENG, ENGINE_Z, steam: null, life, onFrame, reveal: { z0: -40, z1: 80, start: 0.05, dur: 1.8 } });
