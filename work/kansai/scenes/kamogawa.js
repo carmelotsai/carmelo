@@ -14,7 +14,7 @@ import { createKansaiKit, KLIGHT, KLENS } from '../kansai-kit.js';
 import { runFilm, ease } from './film.js';
 
 const tX = () => 0, tDir = () => 0;
-const LEN = 6.0, RW = 7, BRIDGE_Z = 22;
+const LEN = 6.0, RW = 7, BRIDGE_Z = 22, BH = 2.0, SL = 3.0;   // the embankments: their height and the width of the grassy slope
 const H = createHarness({
   ground: '#b8b098', stock: '#f4efe4',
   bounds: { x0: -70, x1: 70, z0: -90, z1: 90 },
@@ -72,7 +72,7 @@ H.printGround(({ g, ppu, X, Z, rnd: gr, washes, torn }) => {
 for (let i = 0; i < 16; i++) {
   const z = -80 + i * 9.5;
   if (Math.abs(z - BRIDGE_Z) < 4 || Math.abs(z + 6) < 2) continue;
-  for (const dx of [0, 0.62]) K.person(4500 + i * 3 + (dx ? 1 : 0), { x: RW + 0.8, z: z + dx, sit: true, yaw: -Math.PI / 2, scale: 1.3 });
+  for (const dx of [0, 0.62]) K.person(4500 + i * 3 + (dx ? 1 : 0), { x: RW + SL + 0.5, z: z + dx, sit: true, yaw: -Math.PI / 2, scale: 1.3 });
 }
 // strollers on the east path
 for (let i = 0; i < 8; i++) { rnd = P2.rng(4600 + i); K.person(4600 + i, { x: -RW - 6.7, z: -70 + i * 18 + rnd() * 6, yaw: Math.PI / 2 + (rnd() < 0.5 ? 0.4 : -0.4), scale: 1.05 }); }
@@ -94,11 +94,13 @@ const willowPts = (h) => P2.fromDrawing((g) => { D.rect(g, -0.12, 0, 0.24, h * 0
 const willowP = (P) => { const { box } = P; feltBase(P, '#8aa858', 0.12); P.layer((g) => { g.fillStyle = '#4e3a2a'; g.fillRect(-0.12, box.y0 - 1, 0.24, box.h * 0.5); }, '#4e3a2a', { lip: 0.5 }); P.layer((g) => { g.fillStyle = '#a8c070'; for (let x = box.x0; x < box.x1; x += 0.3) g.fillRect(x, box.y0 + box.h * 0.25, 0.08, box.h * 0.6); }, '#a8c070', { lip: 0.5 }); P.innerShade('#2a3a1a', { alpha: 0.28, blurPx: 6 }); };
 for (let i = 0; i < 18; i++) { rnd = P2.rng(4800 + i); const z = -84 + i * 10 + rnd() * 3;
   if (Math.abs(z - BRIDGE_Z) < 5) continue;
+  if (z > -16 && z < 5) continue;
   if (i % 3 === 1) K.STANDING.push(popup(willowPts(6 + rnd() * 1.5), willowP, { x: -RW - 3, z, yaw: Math.PI, solid: 1.2, res: 0.7 }));
   else { const [pts, paint] = K.sakura(Math.floor(rnd() * 5)); K.STANDING.push(popup(pts, paint, { x: -RW - 3.5, z, yaw: Math.PI, scale: 1.25, solid: 1.2, res: 0.7 })); } }
 // a second row of cherries along the east path, and a few on the west bank by the bridge
 for (let i = 0; i < 17; i++) { rnd = P2.rng(4860 + i); const z = -80 + i * 10 + rnd() * 3;
   if (Math.abs(z - BRIDGE_Z) < 5) continue;
+  if (z > -25 && z < 6) continue;                                                     // keep the second shot's foreground clear
   const [pts, paint] = K.sakura(Math.floor(rnd() * 5)); K.STANDING.push(popup(pts, paint, { x: -RW - 8.2, z, yaw: Math.PI, scale: 1.1 + rnd() * 0.3, solid: 1.2, res: 0.7 })); }
 for (const dz of [-7, 7]) { const [pts, paint] = K.sakura(dz > 0 ? 1 : 3); K.STANDING.push(popup(pts, paint, { x: RW + 4.2, z: BRIDGE_Z + dz, yaw: Math.PI, scale: 1.2, solid: 1.2, res: 0.7 })); }
 for (let i = 0; i < 14; i++) { rnd = P2.rng(4900 + i); const z = -84 + i * 12.5;
@@ -108,6 +110,24 @@ for (let i = 0; i < 14; i++) { rnd = P2.rng(4900 + i); const z = -84 + i * 12.5;
 const hill = (col) => (P) => { feltBase(P, col, 0.1); P.marks('dab', { color: P2.shade(col, -0.22), alpha: 0.35, size: 0.06, density: 0.6 }); P.innerShade(P2.shade(col, -0.6), { alpha: 0.26, blurPx: 10 }); };
 const ridge = (w, h, r) => P2.roughen((() => { const p = [[w / 2, 0]]; for (let i = 1; i < 30; i++) { const t = i / 30, px = w / 2 - t * w; p.push([px, h * Math.pow(Math.sin(Math.PI * t), 0.7) * (0.8 + 0.25 * Math.sin(t * 13))]); } p.push([-w / 2, 0]); return p; })(), r);
 for (const [x, z, w, h, col] of [[-30, 88, 100, 22, '#6f8a4a'], [40, 86, 90, 16, '#7a9452'], [0, 80, 70, 10, '#86a05a']]) { rnd = P2.rng(4950 + x); K.STANDING.push(popup(ridge(w, h, rnd), hill(col), { x, z, yaw: Math.PI, solid: w * 0.4 })); }
+
+// ---- the embankments: everything on the banks stands BH up; a grassy slope with a stone toe runs down to the water ----------
+for (const h of H.hinges) if (Math.abs(h.x) > RW + 0.5) h.group.position.y += BH;
+{ const V3 = (x, y, z) => new H.THREE.Vector3(x, y, z);
+  const spanCard = (G, pts, paint, seed, pos, u, v) => { const m = card(pts, paint, seed, {}); u = u.clone().normalize(); v = v.clone().normalize(); m.quaternion.setFromRotationMatrix(new H.THREE.Matrix4().makeBasis(u, v, new H.THREE.Vector3().crossVectors(u, v))); m.position.copy(pos); G.add(m); };
+  const slopeP = (P) => { const { box } = P; feltBase(P, '#8aa058', 0.12); P.marks('dab', { color: '#6a8a3e', alpha: 0.45, size: 0.06, density: 0.7 }); P.layer((g) => { g.fillStyle = '#a8a294'; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h * 0.22 + 1); g.fillStyle = '#8a8478'; for (let x = box.x0; x < box.x1; x += 0.7) g.fillRect(x, box.y0, 0.05, box.h * 0.22); }, '#a8a294', { lip: 0.4 }); P.innerShade('#2a3a1a', { alpha: 0.22, blurPx: 5 }); };
+  const walkP = (P) => { const { box } = P; feltBase(P, '#d8ccb0', 0.08); P.marks('dab', { color: '#b8ac90', alpha: 0.3, size: 0.05, density: 0.5 }); };
+  const grassTop = (P) => { feltBase(P, '#8a9a5a', 0.1); P.marks('dab', { color: '#6a7a3e', alpha: 0.35, size: 0.06, density: 0.5 }); };
+  const wallP = (P) => { feltBase(P, '#a8a294', 0.08); P.innerShade('#2a2620', { alpha: 0.25, blurPx: 4 }); };
+  const G = new H.THREE.Group(), SEG = 30, TW = 50;
+  for (const sd of [1, -1]) for (let z0 = -90; z0 < 90; z0 += SEG) {
+    const s = Math.hypot(SL, BH), pts = [[0, 0], [SEG, 0], [SEG, s], [0, s]];
+    if (sd > 0) spanCard(G, pts, slopeP, 4990 + z0, V3(RW, 0, z0), V3(0, 0, 1), V3(SL, BH, 0));
+    else spanCard(G, pts, slopeP, 4991 + z0, V3(-RW, 0, z0 + SEG), V3(0, 0, -1), V3(-SL, BH, 0));
+    G.add(standing(plan(TW, SEG), BH, { wall: wallP, roof: sd > 0 ? walkP : grassTop }, 4992 + z0, { x: sd * (RW + SL + TW / 2), z: z0 + SEG / 2 }));
+  }
+  popup(null, null, { node: G, height: BH, x: 0, z: 0, yaw: 0, level: true, solid: 0, res: 0.5 });
+}
 
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 42, wind: [0.4, 0.2], box: { w: 40, d: 34, h: 12 } });
 life.flock({ size: 5, every: 5, height: 10, colors: ['#f6f4ee', '#e8e6e0'] });
