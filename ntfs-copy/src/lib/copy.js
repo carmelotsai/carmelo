@@ -17,7 +17,7 @@ async function scan(src, sources, signal, result) {
       result.skipped.push({ path: p, reason: 'SPECIAL' });
       return;
     }
-    const item = { path: p, name, parent, dir: st.type === 'd', size: st.size };
+    const item = { path: p, name, parent, dir: st.type === 'd', size: st.size, mtime: st.mtime };
     plan.push(item);
     if (!item.dir) {
       files++;
@@ -58,10 +58,49 @@ async function relate(src, dst, sources, destDir) {
   return same > 0;
 }
 
+// Finds the files that are already at the destination.
+async function findExisting(dst, plan, destDir, sameFolder, signal) {
+  const found = [];
+  for (const item of plan) {
+    if (signal.aborted) throw cancelled();
+    if (sameFolder && !item.parent) continue; // gets a new name anyway
+    const dir = item.parent ? item.parent.there : destDir;
+    if (dir === undefined) continue; // its folder does not exist yet
+    const p = dst.join(dir, safeName(item.name, dst.windowsNames));
+    const old = await dst.stat(p);
+    if (!old) continue;
+    if (item.dir && old.type === 'd') item.there = p;
+    else {
+      item.old = old;
+      if (!item.dir) found.push(item);
+    }
+  }
+  return found;
+}
+
+// Room needed when existing files are treated this way. A replaced file is only
+// removed once its successor is complete, so the largest one needs room for both.
+function roomFor(files, action) {
+  let sum = 0;
+  let both = 0;
+  for (const { size, old } of files) {
+    if (!old) sum += size;
+    else if (action === 'rename') sum += size;
+    else if (action === 'overwrite' && old.type === 'f') {
+      sum += size - old.size;
+      both = Math.max(both, old.size);
+    }
+  }
+  return sum + both;
+}
+
 /**
  * Copies sources [{path, name}] from src into destDir on dst; with move, sources are removed
  * afterwards, each only once its copy is complete and flushed.
- * onConflict({name, dir}) -> { action: 'overwrite' | 'skip' | 'rename', all: boolean }
+ * onConflict({name, canOverwrite, count, same, short}) -> { action: 'overwrite' | 'skip' | 'rename', all: boolean }
+ * The first question comes before anything is copied, with the number of existing files
+ * (count), how many of them look identical (same), and, when asked again because the choice
+ * does not fit, the room it needs (short).
  * Problems with single files are collected; only a full, missing or read-only disk stops the copy.
  */
 async function copyAll({
@@ -92,8 +131,35 @@ async function copyAll({
     const scanned = await scan(src, sources, signal, result);
     const { bytes, files } = scanned;
     plan = scanned.plan;
-    if (bytes > (await dst.space(destDir)).free) {
+    const existing = await findExisting(dst, plan, destDir, sameFolder, signal);
+    const all = plan.filter((i) => !i.dir);
+    const { free } = await dst.space(destDir);
+    const least = roomFor(all, 'skip');
+    if (least > free) {
+      Object.assign(result, { need: least, free });
       throw Object.assign(new Error('not enough space'), { code: 'ENOSPC' });
+    }
+    if (existing.length) {
+      const [first] = existing;
+      const q = {
+        name: safeName(first.name, dst.windowsNames),
+        canOverwrite: first.old.type === 'f',
+        count: existing.length,
+        same: existing.filter((i) => i.old.type === 'f' && i.old.size === i.size
+          && Math.abs(i.old.mtime - i.mtime) <= 2000).length,
+      };
+      for (;;) {
+        const a = await onConflict(q);
+        if (signal.aborted) throw cancelled();
+        const need = a.all || existing.length === 1 ? roomFor(all, a.action) : 0;
+        if (need > free) { // ask again, nothing has been touched
+          q.short = { need, free };
+          continue;
+        }
+        first.answer = a.action;
+        if (a.all) policy = a.action;
+        break;
+      }
     }
 
     const prog = { phase: 'copy', bytes: 0, totalBytes: bytes, files: 0, totalFiles: files, name: '' };
@@ -118,7 +184,7 @@ async function copyAll({
         if (old) {
           // A file cannot replace a folder, nor the reverse.
           const canOverwrite = !item.dir && old.type === 'f';
-          let action = sameFolder && !item.parent ? 'rename' : policy; // duplicate in place
+          let action = sameFolder && !item.parent ? 'rename' : item.answer || policy; // duplicate in place
           if (!action || (action === 'overwrite' && !canOverwrite)) {
             const a = await onConflict({ name, canOverwrite });
             action = a.action;
@@ -134,6 +200,7 @@ async function copyAll({
             overwrite = true;
           } else {
             result.skipped.push({ path: item.path, reason: 'EXISTS' });
+            item.skipped = true;
             continue;
           }
         }
@@ -155,7 +222,8 @@ async function copyAll({
       } finally {
         if (!item.dir) {
           prog.files++;
-          prog.bytes = before + item.size; // skipped files count as handled
+          if (item.skipped) prog.totalBytes -= item.size; // keeps speed and time left honest
+          else prog.bytes = before + item.size;
         }
       }
     }

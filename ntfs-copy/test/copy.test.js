@@ -438,6 +438,54 @@ test('which disks may be erased on a Mac', async () => {
   await no({ drive: { name: 'My Passport' } }, 'DRIVE_CHANGED');
 });
 
+test('resuming a copy that would not fit twice', linux, async (t) => {
+  const d = tmp(t);
+  const img = image(d, 32);
+  const a = path.join(d, 'a');
+  fs.mkdirSync(path.join(a, 'in'), { recursive: true });
+  for (const n of ['1', '2', 'in/3', 'in/4']) fs.writeFileSync(path.join(a, n), crypto.randomBytes(5 << 20));
+  const h = await open(img, {});
+  t.after(() => h.close());
+  const base = { src: new LocalFS(), dst: h, sources: [src(a)], destDir: '/' };
+  assert.equal((await run(base)).copied, 4);
+  await h.removeOne('/a/in/4');
+  fs.writeFileSync(path.join(a, '1'), crypto.randomBytes(5 << 20)); // changed since
+  fs.utimesSync(path.join(a, '1'), 1e9, 1e9);
+
+  const asked = [];
+  const answers = ['rename', 'skip'];
+  let last;
+  let r = await run({
+    ...base,
+    onConflict: (q) => { asked.push({ ...q }); return { action: answers.shift(), all: true }; },
+    onProgress: (p) => { last = { ...p }; },
+  });
+  assert.deepEqual([r.fatal, r.copied, r.skipped.length], [undefined, 1, 3]);
+  assert.equal(asked.length, 2);
+  assert.deepEqual([asked[0].count, asked[0].same, asked[0].short], [3, 2, undefined]);
+  assert.equal(asked[1].short.need, 20 << 20);
+  assert.equal(last.phase, 'flush');
+  assert.equal((await h.list('/a')).length, 3); // nothing was added by the refused choice
+
+  r = await run({ ...base, onConflict: () => ({ action: 'overwrite', all: true }) });
+  assert.deepEqual([r.fatal, r.copied], [undefined, 4]);
+  // a single answer applies to that file only
+  let n = 0;
+  r = await run({ ...base, onConflict: () => ({ action: n++ ? 'skip' : 'overwrite', all: false }) });
+  assert.deepEqual([n, r.copied, r.skipped.length], [4, 1, 3]);
+  // stopping at the question changes nothing
+  const ac = new AbortController();
+  r = await run({ ...base, signal: ac.signal, onConflict: () => { ac.abort(); return { action: 'skip' }; } });
+  assert.deepEqual([r.cancelled, r.copied], [true, 0]);
+  // really too large
+  fs.writeFileSync(path.join(a, 'big'), Buffer.alloc(25 << 20));
+  r = await run(base);
+  assert.deepEqual([r.fatal, r.need, r.copied], ['ENOSPC', 25 << 20, 0]);
+  await h.close();
+  assert.match(check(img), /processed successfully/);
+  assert.ok(cat(img, '/a/1').equals(fs.readFileSync(path.join(a, '1'))));
+});
+
 test('a copy that is killed leaves only complete files', linux, async (t) => {
   const d = tmp(t);
   fs.chmodSync(d, 0o755);

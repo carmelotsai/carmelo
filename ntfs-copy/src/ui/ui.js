@@ -348,7 +348,8 @@ function copy(from, to, paths, dest, move = false) {
       ...r.renamed.map((f) => `檔名含有目的地不允許的字元，已改名為「${f.to}」：${f.path}`),
     ];
     let t = move ? `已移動 ${r.moved} 個項目。` : `已複製 ${r.copied} 個檔案。`;
-    if (r.fatal) t = `複製中斷：${why(r.fatal)}已完成 ${r.copied} 個檔案。`;
+    if (r.need) t = `空間不足：還需要 ${size(r.need)}，目的地只剩 ${size(r.free)}。沒有複製任何檔案。`;
+    else if (r.fatal) t = `複製中斷：${why(r.fatal)}已完成 ${r.copied} 個檔案。`;
     else if (r.cancelled) t = `已停止，完成 ${r.copied} 個檔案。`;
     if (r.failed.length) t += `有 ${r.failed.length} 個項目失敗。`;
     if ((to === 'drive' || (move && from === 'drive')) && !r.fatal) t += '拔除前請先按「退出」。';
@@ -415,10 +416,16 @@ window.api.onProgress((p) => {
 });
 
 const dlg = $('#conflict');
-window.api.onConflict(({ name, canOverwrite }) => {
-  $('p', dlg).textContent = `目的地已經有「${name}」。`;
+window.api.onConflict(({ name, canOverwrite, count = 1, same = 0, short }) => {
+  const many = count > 1;
+  $('h2', dlg).textContent = many ? `已經有 ${count} 個同名的檔案` : '已經有同名的項目';
+  $('p', dlg).textContent = many
+    ? `例如「${name}」。${same ? `其中 ${same} 個的大小和日期都相同，應該是之前複製過的。` : ''}選「略過」就只複製還沒有的檔案。`
+    : `目的地已經有「${name}」。`;
+  $('.error', dlg).textContent = short
+    ? `這個選擇的空間不足：需要 ${size(short.need)}，只剩 ${size(short.free)}。請改選其他方式。` : '';
   $('[data-a=overwrite]', dlg).hidden = !canOverwrite;
-  $('input', dlg).checked = false;
+  $('input', dlg).checked = many;
   dlg.showModal();
 });
 dlg.oncancel = (e) => e.preventDefault();
