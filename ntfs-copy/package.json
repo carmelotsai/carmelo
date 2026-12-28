@@ -1,0 +1,71 @@
+{
+  "name": "ntfs-copy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "在 Mac 與 Windows 上，和 NTFS 隨身碟互相複製檔案",
+  "author": "carmelotsai",
+  "license": "GPL-2.0-or-later",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:helper": "bash native/build.sh",
+    "test": "node --test --test-timeout=60000 test/*.test.js",
+    "dist:mac": "npm run build:helper && electron-builder --mac --universal --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never"
+  },
+  "build": {
+    "appId": "tw.carmelotsai.ntfscopy",
+    "productName": "NTFS Copy",
+    "files": [
+      "src/**/*"
+    ],
+    "electronLanguages": [
+      "zh_TW",
+      "zh-TW",
+      "en",
+      "en-US"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "x64ArchFiles": "**/bin/ntfs-helper",
+      "extraResources": [
+        {
+          "from": "bin",
+          "to": "bin"
+        }
+      ],
+      "extendInfo": {
+        "NSDesktopFolderUsageDescription": "用來和隨身碟互相複製檔案。",
+        "NSDocumentsFolderUsageDescription": "用來和隨身碟互相複製檔案。",
+        "NSDownloadsFolderUsageDescription": "用來和隨身碟互相複製檔案。",
+        "NSRemovableVolumesUsageDescription": "用來讀寫隨身碟。"
+      }
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "NTFS-Copy-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "NTFS-Copy-Portable-${version}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "NTFS-Copy-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

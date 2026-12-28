@@ -1,0 +1,89 @@
+name: ntfs-copy
+on:
+  push:
+    paths: ['ntfs-copy/**', '.github/workflows/ntfs-copy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: ntfs-copy
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y ntfs-3g
+      - run: npm run build:helper
+      - run: npm test
+
+  # Windows makes a disk, macOS reads and writes it, Windows checks the result.
+  windows-disk:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./test/make-vhd.ps1 -Vhd "$pwd\disk.vhd"
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: test-disk-windows, path: ntfs-copy/disk.vhd, retention-days: 1 }
+
+  mac:
+    needs: windows-disk
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run dist:mac
+      - name: Check the packaged app
+        run: |
+          app="dist/mac-universal/NTFS Copy.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -archs "$app/Contents/MacOS/NTFS Copy" "$app/Contents/Resources/bin/ntfs-helper"
+          "$app/Contents/MacOS/NTFS Copy" & pid=$!
+          sleep 8; kill -0 $pid; kill $pid
+      - uses: actions/download-artifact@v4
+        with: { name: test-disk-windows, path: ntfs-copy/vhd }
+      - run: node test/mac-real.js vhd/disk.vhd vhd/sums.txt "dist/mac-universal/NTFS Copy.app/Contents/Resources/bin/ntfs-helper"
+      - uses: actions/upload-artifact@v4
+        with: { name: test-disk-mac, path: ntfs-copy/vhd, retention-days: 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: NTFS-Copy-Mac, path: ntfs-copy/dist/*.dmg, if-no-files-found: error }
+
+  windows-verify:
+    needs: mac
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: test-disk-mac, path: ntfs-copy/vhd }
+      - run: ./test/verify-vhd.ps1 -Vhd "$pwd\vhd\disk.vhd" -Sums vhd\sums.txt
+        shell: pwsh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: node -e "require('./src/lib/drives').listDrives().then(d => { console.log(d); if (!Array.isArray(d)) process.exit(1); })"
+      - run: npm run dist:win
+      - name: Check that the packaged app starts
+        shell: pwsh
+        run: |
+          $p = Start-Process 'dist\win-unpacked\NTFS Copy.exe' -PassThru
+          Start-Sleep 8
+          if ($p.HasExited) { throw 'app exited' }
+          Stop-Process $p
+      - uses: actions/upload-artifact@v4
+        with: { name: NTFS-Copy-Windows, path: ntfs-copy/dist/*.exe, if-no-files-found: error }

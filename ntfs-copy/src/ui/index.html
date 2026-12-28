@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+<title>NTFS 隨身碟複製工具</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="pane" id="local" aria-label="這台電腦">
+    <header>
+      <h1>這台電腦</h1>
+      <div class="tools" id="places"></div>
+    </header>
+    <div class="path"><button class="up" title="上一層" aria-label="上一層">↑</button><span></span></div>
+    <ul class="files" role="listbox" aria-multiselectable="true" tabindex="0"></ul>
+    <footer></footer>
+  </section>
+
+  <div class="actions">
+    <button id="toDrive" class="primary" disabled>複製到隨身碟 →</button>
+    <button id="toLocal" class="primary" disabled>← 複製到電腦</button>
+  </div>
+
+  <section class="pane" id="drive" aria-label="隨身碟">
+    <header>
+      <h1>隨身碟</h1>
+      <div class="tools">
+        <select id="drives" aria-label="選擇隨身碟"></select>
+        <button id="eject" disabled>退出</button>
+      </div>
+    </header>
+    <div class="path"><button class="up" title="上一層" aria-label="上一層">↑</button><span></span></div>
+    <div id="unlockBar" hidden>
+      <span>macOS 只能讀取 NTFS。要存入檔案，請先啟用寫入。</span>
+      <button id="unlock">啟用寫入</button>
+    </div>
+    <ul class="files" role="listbox" aria-multiselectable="true" tabindex="0"></ul>
+    <footer></footer>
+  </section>
+</main>
+
+<div id="status" role="status">
+  <div id="message">選取檔案或資料夾，再按中間的按鈕複製。</div>
+  <div id="progress" hidden>
+    <progress max="1" value="0"></progress>
+    <button id="cancel">停止</button>
+  </div>
+  <details id="details" hidden><summary>查看明細</summary><ul></ul></details>
+</div>
+
+<dialog id="conflict">
+  <h2>已經有同名的項目</h2>
+  <p></p>
+  <label><input type="checkbox"> 其餘同名項目都這樣處理</label>
+  <div class="buttons">
+    <button data-a="cancel">停止複製</button>
+    <button data-a="skip">略過</button>
+    <button data-a="rename">兩個都保留</button>
+    <button data-a="overwrite" class="primary">取代</button>
+  </div>
+</dialog>
+<script src="ui.js"></script>
+</body>
+</html>
