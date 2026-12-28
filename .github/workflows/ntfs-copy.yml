@@ -1,7 +1,6 @@
 name: ntfs-copy
+# Started by hand only (Actions > ntfs-copy > Run workflow).
 on:
-  push:
-    paths: ['ntfs-copy/**', '.github/workflows/ntfs-copy.yml']
   workflow_dispatch:
 concurrency:
   group: ntfs-copy-${{ github.ref }}

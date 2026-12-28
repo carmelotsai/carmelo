@@ -10,6 +10,7 @@
     "start": "electron .",
     "build:helper": "bash native/build.sh",
     "test": "node --test --test-timeout=60000 test/*.test.js",
+    "test:mac": "node test/mac-format.js",
     "dist:mac": "npm run build:helper && electron-builder --mac --universal --publish never",
     "dist:win": "electron-builder --win --x64 --publish never"
   },

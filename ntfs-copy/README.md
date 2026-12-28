@@ -9,6 +9,8 @@
 
 ## 下載
 
+也可以自己在 Mac 上打包，見下方「開發」。
+
 GitHub 的 **Actions → ntfs-copy →** 最新一次成功的執行，頁面下方 Artifacts（需登入 GitHub）：
 
 | 檔案 | 用途 |
@@ -63,6 +65,8 @@ npm test               # 完整測試需要 Linux 與 ntfs-3g 套件
 
 安裝檔：`npm run dist:mac`（需在 Mac 執行）、`npm run dist:win`。
 
-CI 會由 Windows 建立 NTFS 磁碟、macOS 讀寫、再回到 Windows 用 `chkdsk` 檢查並比對每個檔案。
+在 Mac 上測試格式化與寫入（使用虛擬磁碟，不會碰到實體隨身碟）：`npm run test:mac`。
+
+GitHub Actions 需手動執行：由 Windows 建立 NTFS 磁碟、macOS 讀寫、再回到 Windows 用 `chkdsk` 檢查並比對每個檔案。
 
 授權：GPL-2.0-or-later（使用 [ntfs-3g](https://github.com/tuxera/ntfs-3g) 的 libntfs-3g）。
