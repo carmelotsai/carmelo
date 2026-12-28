@@ -52,7 +52,7 @@ async function open(img, opts, env) {
   try {
     const h = await start(img, env);
     try {
-      await h.mount(opts);
+      if (opts) await h.mount(opts);
     } catch (e) {
       await h.close();
       throw e;
@@ -373,3 +373,31 @@ test('search', async (t) => {
   assert.deepEqual(await find('photo', { limit: 1 }), [['|Photo list.txt'], true]);
   assert.deepEqual(await find('  '), [[], false]);
 });
+
+for (const [mb, block] of [[32, '512'], [32, '4096'], [300, '512']]) {
+  test(`format as NTFS, ${mb} MB, ${block}-byte blocks`, linux, async (t) => {
+    const d = tmp(t);
+    const img = path.join(d, 'disk.img');
+    const fd = fs.openSync(img, 'w'); // old contents must not shine through
+    fs.writeSync(fd, crypto.randomBytes(4 << 20));
+    fs.ftruncateSync(fd, mb << 20);
+    fs.closeSync(fd);
+    const h = await open(img, null, { NTFS_HELPER_TEST_BLOCK: block });
+    t.after(() => h.close());
+    await h.format('備份 Backup', 2048);
+    await h.mount();
+    assert.equal((await h.space()).label, '備份 Backup');
+    assert.deepEqual(await h.list('/'), []);
+    const f = path.join(d, 'f');
+    const data = crypto.randomBytes(5 << 20);
+    fs.writeFileSync(f, data);
+    const r = await run({ src: new LocalFS(), dst: h, sources: [src(f)], destDir: '/' });
+    assert.deepEqual([r.fatal, r.copied], [undefined, 1]);
+    await assert.rejects(h.format('x'), { code: 'EINVAL' }); // never while mounted
+    await h.close();
+    assert.match(check(img), /processed successfully/);
+    assert.ok(cat(img, '/f').equals(data));
+    const boot = fs.readFileSync(img).subarray(0, 512);
+    assert.equal(boot.readUInt32LE(28), 2048); // hidden sectors
+  });
+}

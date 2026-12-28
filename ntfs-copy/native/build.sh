@@ -19,10 +19,11 @@ FILES=()
 for f in acls attrib attrlist bitmap bootsect cache collate compat compress debug device dir ea efs \
   index inode ioctl lcnalloc logfile logging mft misc mst object_id realpath reparse runlist \
   security unistr volume xattrs; do FILES+=("$SRC/libntfs-3g/$f.c"); done
+for f in attrdef boot sd utils; do FILES+=("$SRC/ntfsprogs/$f.c"); done
 mkdir -p "$OUT"
 # shellcheck disable=SC2086
 ${CC:-cc} $ARCH_FLAGS ${CFLAGS:--O2} -w -fno-strict-aliasing -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE \
-  -DHAVE_CONFIG_H -I. -I"$SRC/include/ntfs-3g" "${FILES[@]}" -x c -Wall ntfs-helper.c -o "$OUT/ntfs-helper"
+  -DHAVE_CONFIG_H -I. -I"$SRC/include/ntfs-3g" -I"$SRC/ntfsprogs" "${FILES[@]}" mkntfs-embed.c -Wall ntfs-helper.c -o "$OUT/ntfs-helper"
 cp askpass.sh "$OUT/askpass.sh"
 cp "$SRC/COPYING" "$OUT/COPYING.ntfs-3g.txt"
 echo "built $OUT/ntfs-helper"

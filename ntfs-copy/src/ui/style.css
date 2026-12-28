@@ -41,6 +41,16 @@ button.primary { background: var(--accent); color: var(--on-accent); border-colo
 .files li.empty { display: block; text-align: center; color: var(--dim); padding: 40px 16px; }
 .files .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files .size, .pane footer { color: var(--dim); font-variant-numeric: tabular-nums; }
+.pane footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pane footer button { padding: 1px 9px; color: var(--text); }
+#formatDlg label { display: block; margin-top: 12px; }
+#formatDlg input[type=text] { display: block; margin-top: 4px; }
+#formatDlg fieldset { border: 0; padding: 0; margin: 12px 0 0; }
+#formatDlg fieldset label { margin-top: 4px; }
+#formatDlg small { margin-left: 8px; color: var(--dim); }
+#formatDlg legend { padding: 0; }
+.danger { margin: 10px 0 0; padding: 8px 12px; border-radius: 6px; background: light-dark(#fde7e5, #4a2321); }
+button.destroy { background: #b3261e; color: #fff; border-color: transparent; }
 .pane footer { padding: 6px 12px; border-top: 1px solid var(--line); font-size: 13px; min-height: 33px; }
 .actions { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
 .actions button { padding: 9px 12px; }
@@ -59,7 +69,7 @@ progress { flex: 1; height: 10px; accent-color: var(--accent); }
 dialog { width: 430px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; }
 dialog::backdrop { background: rgb(0 0 0 / .35); }
 dialog h2 { font-size: 16px; margin: 0; }
-#folder input { font: inherit; color: inherit; background: var(--bg); width: 100%; margin-top: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; }
+#folder input, #formatDlg input[type=text] { font: inherit; color: inherit; background: var(--bg); width: 100%; margin-top: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; }
 .error { margin: 6px 0 0; min-height: 21px; color: light-dark(#b3261e, #ff9d94); }
 dialog p { overflow-wrap: anywhere; }
 .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

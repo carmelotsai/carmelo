@@ -15,7 +15,7 @@
     </header>
     <div class="path"><button class="up" title="上一層" aria-label="上一層">↑</button><span></span></div>
     <ul class="files" role="listbox" aria-multiselectable="true" tabindex="0"></ul>
-    <footer></footer>
+    <footer><span></span></footer>
   </section>
 
   <div class="actions">
@@ -45,7 +45,7 @@
       <button id="unlock">啟用寫入</button>
     </div>
     <ul class="files" role="listbox" aria-multiselectable="true" tabindex="0"></ul>
-    <footer></footer>
+    <footer><span></span><button id="format" disabled>格式化…</button></footer>
   </section>
 </main>
 
@@ -70,6 +70,25 @@
   </div>
 </dialog>
 <div id="menu" role="menu" hidden></div>
+
+<dialog id="formatDlg">
+  <form>
+    <h2>格式化隨身碟</h2>
+    <p class="danger"></p>
+    <fieldset>
+      <legend>格式</legend>
+      <label><input type="radio" name="fs" value="NTFS" checked> NTFS<small>適合 Windows；在 Mac 上要用這個程式才能寫入</small></label>
+      <label><input type="radio" name="fs" value="exFAT"> exFAT<small>Mac 和 Windows 都能直接讀寫</small></label>
+    </fieldset>
+    <label>新的名稱<input type="text" id="fmtLabel" maxlength="32" autocomplete="off" spellcheck="false"></label>
+    <label><span id="fmtAsk"></span><input type="text" id="fmtConfirm" autocomplete="off" spellcheck="false"></label>
+    <p class="error" role="alert"></p>
+    <div class="buttons">
+      <button type="button">取消</button>
+      <button type="submit" class="destroy" disabled>清空並格式化</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="folder">
   <form>

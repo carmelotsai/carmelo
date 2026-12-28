@@ -7,7 +7,7 @@ const { LocalFS } = require('./lib/local-fs');
 const { HelperFS } = require('./lib/helper-fs');
 const { copyAll } = require('./lib/copy');
 const { search } = require('./lib/search');
-const { isJunk, safeName } = require('./lib/names');
+const { isJunk, labelOk, safeName } = require('./lib/names');
 
 // Development only: drive the whole app against an NTFS image file.
 const TEST_IMAGE = app.isPackaged ? null : process.env.NTFSCOPY_TEST_IMAGE;
@@ -41,7 +41,7 @@ const view = async () => {
   const { drive, root, unlocked } = current;
   const space = current.fs ? await current.fs.space(root).catch(() => null) : null;
   return {
-    id: drive.id, name: drive.name, fs: drive.fs, root, space,
+    id: drive.id, name: drive.name, fs: drive.fs, size: drive.size, root, space,
     browsable: !!current.fs,
     writable: !!current.fs && !current.fs.readOnly && (unlocked || !drive.needsUnlock) && !drive.readOnly,
     canUnlock: drive.needsUnlock && !unlocked,
@@ -175,6 +175,104 @@ async function find(s, dir, query, id) {
   return r;
 }
 
+/**
+ * Erases the drive. confirm is the drive name the person typed.
+ * Nothing is touched until the password and privacy permission have proved good.
+ */
+async function format({ fs, label, confirm }) {
+  if (job || !current) throw err('BUSY');
+  if (!['NTFS', 'exFAT'].includes(fs) || !labelOk(label, fs)) throw err('BAD_LABEL');
+  if (confirm !== current.drive.name) throw err('NOT_CONFIRMED');
+  if (current.unlocked && !TEST_IMAGE) { // hand it back, so the system can identify it
+    const { id } = current.drive;
+    await release();
+    await openDrive(id);
+    if (confirm !== current.drive.name) throw err('DRIVE_CHANGED');
+  }
+  const { drive } = current;
+  job = { ac: new AbortController(), answer: null, locked: true };
+  let erased = false;
+  try {
+    const mac = process.platform === 'darwin';
+    const target = mac ? await drives.macEraseTarget(drive) : null;
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      message: `最後確認：要清空「${drive.name}」嗎？`,
+      detail: `容量 ${(drive.size / 1e9).toFixed(1)} GB。裡面的所有檔案都會永久刪除，無法復原。`,
+      buttons: ['取消', '清空並格式化'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (response !== 1) throw err('AUTH_CANCELLED');
+
+    if (TEST_IMAGE) {
+      await release();
+      const h = await HelperFS.start((sock) => launchHelper(drive.device, sock));
+      await h.format(label);
+      await h.mount();
+      current = { drive: { ...drive, name: label }, fs: h, root: '/', unlocked: true };
+      return view();
+    }
+    if (!mac) {
+      await drives.winFormat(drive, fs, label);
+      current = null;
+      job = null;
+      return openDrive(drive.id);
+    }
+
+    if (fs === 'NTFS' && target.partitioned) {
+      if (drive.mount) await drives.unmount(drive.id).catch(() => { throw err('UNMOUNT_BUSY'); });
+      try {
+        const probe = await HelperFS.start((sock) => launchHelper(drive.device, sock));
+        await probe.close();
+      } catch (e) {
+        await drives.mount(drive.id).catch(() => {});
+        if (e.code === 'EACCES') {
+          await explainPrivacy();
+          throw err('PRIVACY');
+        }
+        throw e;
+      }
+      await drives.mount(drive.id).catch(() => {});
+    }
+    await release();
+    // Unplugged or swapped while the dialogs were open?
+    const again = await drives.macEraseTarget(drive);
+    if (again.whole !== target.whole || again.size !== target.size) throw err('DRIVE_CHANGED');
+    erased = true;
+    const part = await drives.macErase(target, fs === 'NTFS' ? 'NTFSCOPY' : label);
+    if (fs === 'NTFS') {
+      await drives.unmount(part.id);
+      const h = await HelperFS.start((sock) => launchHelper(part.device, sock));
+      try {
+        await h.format(label, part.startSector);
+        await h.mount();
+      } catch (e) {
+        await h.close().catch(() => {});
+        throw e;
+      }
+      current = {
+        drive: {
+          id: part.id, name: label, fs: 'NTFS', size: part.size, mount: null, needsUnlock: true,
+          readOnly: false, windowsNames: true, device: part.device,
+        },
+        fs: h, root: '/', unlocked: true,
+      };
+      return view();
+    }
+    job = null;
+    return openDrive(part.id);
+  } catch (e) {
+    if (erased) {
+      console.error('format', e);
+      throw err('FORMAT_HALF');
+    }
+    throw e;
+  } finally {
+    job = null;
+  }
+}
+
 async function mkdir(s, dir, name) {
   if (job) throw err('BUSY');
   if (s === 'drive' && !(await view()).writable) throw err('EROFS');
@@ -256,7 +354,7 @@ async function copy({ from, to, paths, dest, move }) {
 }
 
 function cancel() {
-  if (!job) return;
+  if (!job || job.locked) return;
   job.ac.abort();
   if (job.answer) job.answer({ action: 'skip' });
 }
@@ -279,6 +377,7 @@ const api = {
   unlock,
   list,
   copy,
+  format,
   mkdir,
   remove,
   find,
@@ -317,6 +416,11 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('close', (e) => {
     if (!job) return;
+    if (job.locked) {
+      e.preventDefault();
+      dialog.showMessageBox(win, { type: 'info', message: '正在格式化，請等它完成再關閉。' });
+      return;
+    }
     const r = dialog.showMessageBoxSync(win, {
       type: 'question', message: '還在處理檔案，要停止並關閉嗎？',
       buttons: ['繼續', '停止並關閉'], defaultId: 0, cancelId: 0,

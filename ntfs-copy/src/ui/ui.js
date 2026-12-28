@@ -11,6 +11,12 @@ const ERR = {
   BAD_NAME: '名稱不能空白、不能以「.」開頭或結尾，也不能包含 \\ / : * ? " < > |',
   NOT_REMOVED: '已複製完成，但無法刪除來源，兩邊都有這個項目。',
   TRASH_FAILED: '無法移到垃圾桶。',
+  BAD_LABEL: '名稱不能空白，也不能包含 \\ / : * ? " < > | . , ; + = [ ]。NTFS 最多 32 個字，exFAT 最多 11 個字。',
+  NOT_CONFIRMED: '輸入的名稱不符合。', DRIVE_CHANGED: '隨身碟已經變更或被拔除，沒有進行格式化。',
+  CANNOT_FORMAT: '為了安全，這個磁碟不能在這裡格式化，請改用系統的磁碟工具。沒有刪除任何資料。',
+  MULTI_PARTITION: '這個磁碟有多個分割區，為避免誤刪其他分割區，請改用「磁碟工具程式」。沒有刪除任何資料。',
+  FORMAT_FAILED: '格式化失敗，請確認沒有程式正在使用隨身碟，再試一次。',
+  FORMAT_HALF: '隨身碟已經清空，但沒有完成格式化。請重新插入後再格式化一次。',
   PRIVACY: '請先在系統設定開啟「完全取用磁碟」，再重新打開程式。', BAD_PASSWORD: '密碼不正確。',
   NOT_ADMIN: '這個帳號不是管理者，請改用管理者帳號登入。',
   UNMOUNT_BUSY: '隨身碟正被其他程式使用。請關閉開啟中的檔案或視窗後再試。',
@@ -137,7 +143,7 @@ class Pane {
     if (this.side === 'drive' && drive?.space) {
       t += `　可用 ${size(drive.space.free)}／共 ${size(drive.space.total)}`;
     }
-    $('footer', this.el).textContent = t;
+    $('footer span', this.el).textContent = t;
   }
 
   async enter(i) { if (this.items[i].type === 'd') await this.go(this.items[i].path); }
@@ -226,6 +232,7 @@ function buttons() {
   $('#toDrive').disabled = busy || !L.sel.size || !drive?.writable || !D.path;
   $('#toLocal').disabled = busy || !D.sel.size || !L.path;
   $('#eject').disabled = busy || !drive;
+  $('#format').disabled = busy || !drive;
   $('#search').disabled = busy || !D.path;
   $('#newFolder').disabled = busy || !drive?.writable || !D.path;
   $('#drives').disabled = busy;
@@ -569,6 +576,50 @@ document.addEventListener('keydown', (e) => {
   const mod = window.api.platform === 'darwin' ? e.metaKey : e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'f' && !$('dialog[open]')) { e.preventDefault(); openSearch(); }
 });
+
+/* ---------- format ---------- */
+
+const fmt = $('#formatDlg');
+const fmtFs = () => $('[name=fs]:checked', fmt).value;
+$('#format').onclick = () => {
+  if (busy || !drive) return;
+  const used = drive.space ? `，已使用 ${size(drive.space.total - drive.space.free)}` : '';
+  $('.danger', fmt).textContent = `「${drive.name}」（${size(drive.size || drive.space?.total || 0)}${used}）裡的所有檔案都會永久刪除，無法復原。`;
+  $('#fmtAsk').textContent = `輸入目前的名稱「${drive.name}」來確認`;
+  $('#fmtLabel').value = '隨身碟';
+  $('#fmtConfirm').value = '';
+  $('.error', fmt).textContent = '';
+  $('.destroy', fmt).disabled = true;
+  fmt.showModal();
+  $('#fmtLabel').select();
+};
+$('#fmtConfirm').oninput = () => {
+  $('.destroy', fmt).disabled = $('#fmtConfirm').value.trim() !== drive?.name.trim();
+};
+$('[type=button]', fmt).onclick = () => fmt.close();
+$('form', fmt).onsubmit = (e) => {
+  e.preventDefault();
+  if ($('.destroy', fmt).disabled || !drive) return;
+  const o = { fs: fmtFs(), label: $('#fmtLabel').value.trim(), confirm: drive.name };
+  exclusive(async () => {
+    closeSearch();
+    clip = null;
+    say('正在格式化，請勿拔除隨身碟…');
+    try {
+      const v = await call('format', o);
+      fmt.close();
+      known = '';
+      await show(v);
+      say(`已格式化為 ${o.fs}，名稱是「${v.name}」。`);
+    } catch (x) {
+      if (x.code === 'BAD_LABEL') { $('.error', fmt).textContent = why(x.code); say(''); return; }
+      fmt.close();
+      known = '';
+      await show(await call('view').catch(() => null));
+      say(x.code === 'AUTH_CANCELLED' ? '已取消，沒有格式化。' : why(x.code));
+    }
+  });
+};
 
 const menu = $('#menu');
 let menuPane = null;

@@ -27,4 +27,10 @@ const JUNK = new Set(['.ds_store', '.spotlight-v100', '.trashes', '.fseventsd', 
   '$recycle.bin', 'system volume information', 'thumbs.db', 'desktop.ini']);
 const isJunk = (name) => JUNK.has(name.toLowerCase()) || name.startsWith('._');
 
-module.exports = { safeName, numbered, isJunk };
+// NTFS labels hold 32 characters, exFAT ones 11.
+function labelOk(label, fs) {
+  return label === label.trim() && label.length >= 1 && label.length <= (fs === 'NTFS' ? 32 : 11)
+    && !/[\u0000-\u001f"*+,./:;<=>?[\\\]|]/.test(label);
+}
+
+module.exports = { labelOk, safeName, numbered, isJunk };

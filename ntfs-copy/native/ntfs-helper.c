@@ -107,10 +107,27 @@ static s64 raw_write(const void *b, s64 n, s64 off)
 	return done;
 }
 
+/* mkntfs writes one cluster at a time, and each write to a raw disk is a round
+ * trip to the drive. While formatting, adjacent writes are joined. */
+static int wc_on;
+static u8 wc_buf[MAX_IO];
+static s64 wc_off, wc_len;
+
+static s64 write_through(const void *buf, s64 count, s64 off);
+
+static int wc_flush(void)
+{
+	s64 n = wc_len;
+	wc_len = 0;
+	return n && write_through(wc_buf, n, wc_off) != n ? -1 : 0;
+}
+
 static s64 d_pread(struct ntfs_device *dev, void *buf, s64 count, s64 off)
 {
 	s64 done = 0;
 	(void)dev;
+	if (wc_flush())
+		return -1;
 	while (done < count) {
 		s64 pos = off + done, start = pos & ~(dev_block - 1);
 		s64 n = count - done > MAX_IO ? MAX_IO : count - done;
@@ -131,13 +148,9 @@ static s64 d_pread(struct ntfs_device *dev, void *buf, s64 count, s64 off)
 	return done;
 }
 
-static s64 d_pwrite(struct ntfs_device *dev, const void *buf, s64 count, s64 off)
+static s64 write_through(const void *buf, s64 count, s64 off)
 {
 	s64 done = 0;
-	if (NDevReadOnly(dev)) {
-		errno = EROFS;
-		return -1;
-	}
 	while (done < count) {
 		s64 pos = off + done, start = pos & ~(dev_block - 1);
 		s64 n = count - done > MAX_IO ? MAX_IO : count - done;
@@ -156,10 +169,27 @@ static s64 d_pwrite(struct ntfs_device *dev, const void *buf, s64 count, s64 off
 		memcpy(bounce + (pos - start), (const u8*)buf + done, n);
 		if (raw_write(bounce, end - start, start) < 0)
 			return done ? done : -1;
-		NDevSetDirty(dev);
 		done += n;
 	}
 	return done;
+}
+
+static s64 d_pwrite(struct ntfs_device *dev, const void *buf, s64 count, s64 off)
+{
+	if (NDevReadOnly(dev)) {
+		errno = EROFS;
+		return -1;
+	}
+	NDevSetDirty(dev);
+	if (!wc_on || count > MAX_IO)
+		return wc_flush() ? -1 : write_through(buf, count, off);
+	if (wc_len && (off != wc_off + wc_len || wc_len + count > MAX_IO) && wc_flush())
+		return -1;
+	if (!wc_len)
+		wc_off = off;
+	memcpy(wc_buf + wc_len, buf, count);
+	wc_len += count;
+	return count;
 }
 
 static int d_open(struct ntfs_device *dev, int flags)
@@ -170,10 +200,8 @@ static int d_open(struct ntfs_device *dev, int flags)
 	return 0;
 }
 
-static int d_sync(struct ntfs_device *dev)
+static int fsync_device(void)
 {
-	if (NDevReadOnly(dev) || !NDevDirty(dev))
-		return 0;
 #ifdef __APPLE__
 	/* Not every USB bridge implements a cache flush; fsync is the fallback. */
 	if (ioctl(dev_fd, DKIOCSYNCHRONIZECACHE) && fsync(dev_fd)
@@ -183,6 +211,15 @@ static int d_sync(struct ntfs_device *dev)
 	if (fsync(dev_fd))
 		return -1;
 #endif
+	return 0;
+}
+
+static int d_sync(struct ntfs_device *dev)
+{
+	if (NDevReadOnly(dev) || !NDevDirty(dev))
+		return 0;
+	if (wc_flush() || fsync_device())
+		return -1;
 	NDevClearDirty(dev);
 	return 0;
 }
@@ -231,14 +268,15 @@ static int d_stat(struct ntfs_device *dev, struct stat *st)
 	return fstat(dev_fd, st);
 }
 
-static int d_ioctl(struct ntfs_device *dev, unsigned long req, void *arg)
+static int d_ioctl(struct ntfs_device *dev, unsigned long request, void *arg)
 {
-	(void)dev; (void)req; (void)arg;
+	(void)dev; (void)request; (void)arg;
 	errno = EOPNOTSUPP;
 	return -1;
 }
 
-static struct ntfs_device_operations dops = {
+/* the name mkntfs expects for the platform's default device layer */
+struct ntfs_device_operations ntfs_device_unix_io_ops = {
 	.open = d_open, .close = d_close, .seek = d_seek, .read = d_read,
 	.write = d_write, .pread = d_pread, .pwrite = d_pwrite,
 	.sync = d_sync, .stat = d_stat, .ioctl = d_ioctl,
@@ -397,7 +435,7 @@ static int do_mount(int readonly, int recover)
 
 	if (vol)
 		return E_INVAL;
-	dev = ntfs_device_alloc("ntfs", 0, &dops, NULL);
+	dev = ntfs_device_alloc("ntfs", 0, &ntfs_device_unix_io_ops, NULL);
 	if (!dev)
 		return E_IO;
 	errno = 0;
@@ -432,6 +470,57 @@ static int do_info(void)
 	put_n(vol_ro, 1);
 	put_str(vol->vol_name ? vol->vol_name : "");
 	return E_OK;
+}
+
+int mkntfs_main(int argc, char **argv);
+
+static s64 device_size(void)
+{
+	struct stat st;
+	if (fstat(dev_fd, &st))
+		return -1;
+	if (S_ISREG(st.st_mode))
+		return st.st_size;
+#ifdef __APPLE__
+	{
+		uint64_t blocks;
+		if (!ioctl(dev_fd, DKIOCGETBLOCKCOUNT, &blocks))
+			return blocks * dev_block;
+	}
+#else
+	{
+		u64 size;
+		if (!ioctl(dev_fd, BLKGETSIZE64, &size))
+			return size;
+	}
+#endif
+	return -1;
+}
+
+/* Creates an empty NTFS on the open partition. Everything on it is lost. */
+static int do_format(const char *label, u64 start)
+{
+	static int done;
+	char sectors[32], sec[16], first[32];
+	char *argv[] = { "mkntfs", "-Q", "-F", "-q", "-s", sec, "-p", first,
+		"-H", "255", "-S", "63", "-L", (char*)label, "ntfs", sectors, NULL };
+	s64 size = device_size();
+	int r;
+
+	/* mkntfs keeps its state in globals, so it can run only once */
+	if (vol || done || size < (8 << 20) || dev_block > 4096 || start >> 32)
+		return E_INVAL;
+	done = 1;
+	snprintf(sectors, sizeof sectors, "%lld", (long long)(size / dev_block));
+	snprintf(sec, sizeof sec, "%d", (int)dev_block);
+	snprintf(first, sizeof first, "%llu", (unsigned long long)start);
+	wc_on = 1;
+	r = mkntfs_main(sizeof argv / sizeof *argv - 1, argv);
+	if (wc_flush())
+		r = 1;
+	wc_on = 0;
+	ntfs_log_set_handler(ntfs_log_handler_stderr);
+	return r || fsync_device() ? E_IO : E_OK;
 }
 
 struct listing { MFT_REF *refs; char **names; unsigned *types; size_t n, cap; };
@@ -933,7 +1022,7 @@ static int dispatch(int op)
 	s64 size, mtime;
 	int r = E_INVAL, f, g;
 
-	if (!vol && op != 'O' && op != 'Q')
+	if (!vol && op != 'O' && op != 'Q' && op != 'Z')
 		return E_INVAL;
 	switch (op) {
 	case 'O':
@@ -943,6 +1032,12 @@ static int dispatch(int op)
 			r = do_mount(f, g);
 		break;
 	case 'Q': r = do_umount(); break;
+	case 'Z':
+		a = get_str();
+		size = get_n(8);
+		if (!req_bad)
+			r = do_format(a, size);
+		break;
 	case 'I': r = do_info(); break;
 	case 'Y': r = do_sync(); break;
 	case 'A': r = xf_abort(); break;

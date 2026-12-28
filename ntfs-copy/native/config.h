@@ -2,6 +2,7 @@
  * (little-endian only) without autotools. */
 #ifndef NTFSCOPY_CONFIG_H
 #define NTFSCOPY_CONFIG_H
+#define VERSION "2026.12.17"
 #define WORDS_LITTLEENDIAN 1
 #define NO_NTFS_DEVICE_DEFAULT_IO_OPS 1
 #define DISABLE_PLUGINS 1
@@ -9,9 +10,11 @@
 #define HAVE_ERRNO_H 1
 #define HAVE_FCNTL_H 1
 #define HAVE_FFS 1
+#define HAVE_GETOPT_H 1
 #define HAVE_GETTIMEOFDAY 1
 #define HAVE_CLOCK_GETTIME 1
 #define HAVE_INTTYPES_H 1
+#define HAVE_LIBGEN_H 1
 #define HAVE_LIMITS_H 1
 #define HAVE_LOCALE_H 1
 #define HAVE_MBSINIT 1

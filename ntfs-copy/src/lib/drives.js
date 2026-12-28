@@ -68,7 +68,74 @@ function elevateMac(helper, args) {
     });
 }
 
+const fail = (code, msg) => Object.assign(new Error(msg || code), { code });
+
+// Decides whether the disk holding this volume may be erased. Everything is read
+// afresh, because identifiers such as "disk4" are reused when drives are swapped.
+async function macEraseTarget(drive, { images = false } = {}) {
+  const vol = await plist(['info', '-plist', drive.id]);
+  if (!macDrive(vol, { images }) || (vol.VolumeName || vol.DeviceIdentifier) !== drive.name
+    || (vol.TotalSize || vol.Size) !== drive.size) throw fail('DRIVE_CHANGED');
+  const whole = vol.ParentWholeDisk;
+  if (!/^disk\d+$/.test(whole || '') || whole === 'disk0') throw fail('CANNOT_FORMAT');
+  if (vol.APFSContainerReference || /apfs/i.test(vol.FilesystemType || '')) throw fail('CANNOT_FORMAT');
+  const disk = await plist(['info', '-plist', whole]);
+  const { WholeDisks, AllDisksAndPartitions } = await plist(['list', '-plist', whole]);
+  const entry = AllDisksAndPartitions[0] || {};
+  if (WholeDisks.length !== 1 || entry.DeviceIdentifier !== whole) throw fail('CANNOT_FORMAT');
+  if (disk.Internal !== false && !disk.RemovableMedia) throw fail('CANNOT_FORMAT');
+  if (disk.VirtualOrPhysical === 'Virtual' && !images) throw fail('CANNOT_FORMAT');
+  if (disk.WritableMedia === false) throw fail('EROFS');
+  const parts = (entry.Partitions || []).filter((p) => p.Content !== 'EFI');
+  if (parts.length > 1) throw fail('MULTI_PARTITION');
+  return { whole, size: disk.TotalSize || disk.Size, partitioned: parts.length === 1 };
+}
+
+// Erases the whole disk. An exFAT partition has the same type code as an NTFS one,
+// so NTFS can then be created in place. Returns the new partition.
+async function macErase(target, label) {
+  const scheme = target.size > 2e12 ? 'GPT' : 'MBR'; // MBR is the most widely accepted
+  await run('/usr/sbin/diskutil', ['eraseDisk', 'ExFAT', label, scheme, target.whole], { timeout: 0 });
+  const { AllDisksAndPartitions } = await plist(['list', '-plist', target.whole]);
+  const parts = (AllDisksAndPartitions[0].Partitions || []).filter((p) => p.Content !== 'EFI');
+  if (parts.length !== 1) throw fail('EIO', 'unexpected partitions');
+  const i = await plist(['info', '-plist', parts[0].DeviceIdentifier]);
+  return {
+    id: i.DeviceIdentifier,
+    device: `/dev/r${i.DeviceIdentifier}`,
+    size: i.TotalSize || i.Size,
+    startSector: Math.floor((i.PartitionMapPartitionOffset || 0) / (i.DeviceBlockSize || 512)),
+  };
+}
+
 /* ---------- Windows ---------- */
+
+// Runs elevated. Checks again that this is the external drive that was confirmed.
+const formatScript = (letter, size, fs, label, buses = ['USB', 'SD', 'MMC']) => `$ErrorActionPreference='Stop'
+try {
+  $l=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(label).toString('base64')}'))
+  $d=Get-Partition -DriveLetter ${letter} | Get-Disk
+  $v=Get-Volume -DriveLetter ${letter}
+  if ($d.IsBoot -or $d.IsSystem -or (@(${buses.map((b) => `'${b}'`).join(',')}) -notcontains [string]$d.BusType)) { exit 3 }
+  if ($v.Size -ne ${size}) { exit 4 }
+  Format-Volume -DriveLetter ${letter} -FileSystem ${fs} -NewFileSystemLabel $l -Force -Confirm:$false | Out-Null
+  exit 0
+} catch { [Console]::Error.WriteLine($_); exit 1 }`;
+
+async function winFormat(drive, fs, label) {
+  if (!/^[A-Z]:$/.test(drive.id) || !['NTFS', 'exFAT'].includes(fs) || !Number.isSafeInteger(drive.size)) {
+    throw fail('CANNOT_FORMAT');
+  }
+  const inner = Buffer.from(formatScript(drive.id[0], drive.size, fs, label), 'utf16le').toString('base64');
+  await powershell(`try {
+  $p=Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${inner}'
+} catch { exit 5 }
+exit $p.ExitCode`, { timeout: 0 }).catch((e) => {
+    throw fail({ 3: 'CANNOT_FORMAT', 4: 'DRIVE_CHANGED', 5: 'AUTH_CANCELLED' }[e.code] || 'FORMAT_FAILED', e.stderr);
+  });
+}
+
+
 
 // External hard disks report DriveType "Fixed", so go by the bus as well.
 const PS_LIST = `$ErrorActionPreference='SilentlyContinue'
@@ -82,9 +149,9 @@ $r=@(foreach($p in Get-Partition | Where-Object {$_.DriveLetter}){
 })
 ConvertTo-Json -Compress -InputObject $r`;
 
-const powershell = (script) => run(
+const powershell = (script, opts) => run(
   path.join(process.env.SystemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'),
-  ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]);
+  ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], opts);
 
 async function winDrives() {
   const list = JSON.parse((await powershell(PS_LIST)).trim() || '[]');
@@ -122,4 +189,6 @@ exit 1`);
   }
 }
 
-module.exports = { listDrives, macDrive, elevateMac, unmount, mount, eject };
+module.exports = {
+  macEraseTarget, macErase, winFormat, formatScript, listDrives, macDrive, elevateMac, unmount, mount, eject,
+};

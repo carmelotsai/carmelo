@@ -159,6 +159,33 @@ const path = require('node:path');
   await msg('已刪除：1 個項目');
   await row('drive', '旅行照片1').waitFor({ state: 'detached' });
 
+  // format: needs the typed name and a final yes
+  await answer(0);
+  await w.click('#format');
+  assert.equal(await w.locator('#formatDlg .destroy').isDisabled(), true);
+  await w.fill('#fmtConfirm', '別的隨身碟');
+  assert.equal(await w.locator('#formatDlg .destroy').isDisabled(), true);
+  await w.fill('#fmtConfirm', '測試隨身碟');
+  await w.fill('#fmtLabel', 'a:b');
+  await w.click('#formatDlg .destroy');
+  await w.locator('#formatDlg .error', { hasText: '不能' }).waitFor();
+  await w.fill('#fmtLabel', '新碟 2026');
+  await shot('8-format');
+  await w.click('#formatDlg .destroy');
+  await msg('已取消，沒有格式化');
+  await row('drive', '備份 2026').waitFor(); // still there
+  assert.ok(execFileSync('ntfscat', [img, '/備份 2026/合照.jpg'], { maxBuffer: 1 << 24 }).length > 0);
+  await answer(1);
+  await w.click('#format');
+  await w.fill('#fmtLabel', '新碟 2026');
+  await w.fill('#fmtConfirm', '測試隨身碟');
+  await w.click('#formatDlg .destroy');
+  await msg('已格式化為 NTFS，名稱是「新碟 2026」');
+  await row('drive', '備份 2026').waitFor({ state: 'detached' });
+  assert.equal(await w.locator('#drive li[role=option]').count(), 0);
+  await row('local', '報價單').dragTo(w.locator('#drive .files'));
+  await msg('已複製 1 個檔案');
+
   await w.click('#eject');
   await msg('可以安全拔除');
   // quitting without ejecting must still leave a clean drive
@@ -172,7 +199,6 @@ const path = require('node:path');
   assert.match(execFileSync('ntfsfix', ['-n', img], { encoding: 'utf8' }), /processed successfully/);
   assert.equal(execFileSync('ntfscat', [img, '/報價單.xlsx'], { encoding: 'utf8' }), 'version2');
   assert.equal(execFileSync('ntfscat', [img, '/合照.jpg'], { maxBuffer: 1 << 24 }).length, 3 << 20);
-  assert.equal(execFileSync('ntfscat', [img, '/備份 2026/合照.jpg'], { maxBuffer: 1 << 24 }).length, 3 << 20);
   fs.rmSync(home, { recursive: true, force: true });
   console.log('gui ok');
   process.exit(0);

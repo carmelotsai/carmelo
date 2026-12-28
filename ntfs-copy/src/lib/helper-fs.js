@@ -118,6 +118,9 @@ class HelperFS {
     this.readOnly = readOnly;
   }
 
+  // Wipes the partition and creates an empty NTFS; startSector is where the partition begins.
+  async format(label, startSector = 0) { await this._call('Z', str(label), i64(startSector)); }
+
   join(dir, name) { return dir === '/' ? `/${name}` : `${dir}/${name}`; }
 
   async space() {

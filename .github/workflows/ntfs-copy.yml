@@ -32,7 +32,7 @@ jobs:
       - run: ./test/make-vhd.ps1 -Vhd "$pwd\disk.vhd"
         shell: pwsh
       - uses: actions/upload-artifact@v4
-        with: { name: test-disk-windows, path: ntfs-copy/disk.vhd, retention-days: 1 }
+        with: { name: test-disk-windows, path: "ntfs-copy/disk*.vhd", retention-days: 1 }
 
   mac:
     needs: windows-disk
@@ -56,6 +56,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: test-disk-windows, path: ntfs-copy/vhd }
       - run: node test/mac-real.js vhd/disk.vhd vhd/sums.txt "dist/mac-universal/NTFS Copy.app/Contents/Resources/bin/ntfs-helper"
+      - run: node test/mac-format.js vhd/disk-fat.vhd vhd/sums-fat.txt "dist/mac-universal/NTFS Copy.app/Contents/Resources/bin/ntfs-helper"
       - uses: actions/upload-artifact@v4
         with: { name: test-disk-mac, path: ntfs-copy/vhd, retention-days: 1 }
       - uses: actions/upload-artifact@v4
@@ -70,6 +71,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: test-disk-mac, path: ntfs-copy/vhd }
       - run: ./test/verify-vhd.ps1 -Vhd "$pwd\vhd\disk.vhd" -Sums vhd\sums.txt
+        shell: pwsh
+      - run: ./test/verify-vhd.ps1 -Vhd "$pwd\vhd\disk-fat.vhd" -Sums vhd\sums-fat.txt -Label "$([char]0x65b0)$([char]0x789f) FMT" -Min 3
         shell: pwsh
 
   windows:
