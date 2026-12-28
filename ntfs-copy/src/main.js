@@ -1,11 +1,14 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, protocol, shell } = require('electron');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const drives = require('./lib/drives');
 const { LocalFS } = require('./lib/local-fs');
 const { HelperFS } = require('./lib/helper-fs');
 const { copyAll } = require('./lib/copy');
+const preview = require('./lib/preview');
 const { search } = require('./lib/search');
 const { isJunk, labelOk, safeName } = require('./lib/names');
 
@@ -355,6 +358,75 @@ async function copy({ from, to, paths, dest, move }) {
   }
 }
 
+// Other programs cannot reach a drive opened through the helper (macOS has it unmounted),
+// so they are given a read-only copy, kept until this app quits.
+const TEMP = 'ntfscopy-open-';
+const TEMP_MAX = 5e9;
+let tempDir = null;
+const temps = new Map(); // key -> { file, size }, oldest first
+
+function clearTemps() {
+  temps.clear();
+  tempDir = null;
+  for (const n of fs.readdirSync(os.tmpdir())) {
+    if (n.startsWith(TEMP)) {
+      try { fs.rmSync(path.join(os.tmpdir(), n), { recursive: true, force: true }); } catch { /* another user's */ }
+    }
+  }
+}
+
+async function reach(s, p) {
+  if (job) throw err('BUSY');
+  const f = side(s);
+  const st = await f.stat(p);
+  if (!st) throw err('ENOENT');
+  if (st.type !== 'f') throw err('NOT_A_FILE');
+  if (f.local) return { file: p, copy: false };
+
+  const key = JSON.stringify([current.drive.id, current.drive.name, p, st.size, st.mtime]);
+  const old = temps.get(key);
+  if (old && fs.existsSync(old.file)) return { file: old.file, copy: true };
+  tempDir = tempDir || fs.mkdtempSync(path.join(os.tmpdir(), TEMP));
+  const dest = fs.mkdtempSync(path.join(tempDir, 'f'));
+  const r = await copy({ from: s, to: 'local', paths: [p], dest });
+  const code = r.cancelled ? 'CANCELLED' : r.fatal || (r.failed[0] && r.failed[0].code);
+  const [name] = fs.readdirSync(dest);
+  if (code || !name) {
+    fs.rmSync(dest, { recursive: true, force: true });
+    throw err(code || 'EIO');
+  }
+  const file = path.join(dest, name);
+  fs.chmodSync(file, 0o444);
+  temps.set(key, { file, size: st.size });
+  let sum = [...temps.values()].reduce((n, t) => n + t.size, 0);
+  for (const [k, t] of temps) {
+    if (sum <= TEMP_MAX || k === key) break;
+    fs.rmSync(path.dirname(t.file), { recursive: true, force: true });
+    temps.delete(k);
+    sum -= t.size;
+  }
+  return { file, copy: true };
+}
+
+async function openFile(s, p) {
+  const { file, copy: temp } = await reach(s, p);
+  const problem = await shell.openPath(file);
+  if (problem) {
+    console.error('open', problem);
+    throw err('OPEN_FAILED');
+  }
+  return { copy: temp };
+}
+
+async function previewFile(s, p) {
+  const { file } = await reach(s, p);
+  if (process.platform === 'darwin') {
+    win.previewFile(file, path.basename(p)); // Quick Look
+    return null;
+  }
+  return preview.describe(file);
+}
+
 function cancel() {
   if (!job || job.locked) return;
   job.ac.abort();
@@ -379,6 +451,9 @@ const api = {
   unlock,
   list,
   copy,
+  openFile,
+  previewFile,
+  endPreview: () => preview.stop(),
   format,
   mkdir,
   remove,
@@ -434,18 +509,23 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
 }
 
+protocol.registerSchemesAsPrivileged([{ scheme: preview.SCHEME, privileges: { stream: true } }]);
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => { if (win) { win.restore(); win.focus(); } });
   app.whenReady().then(() => {
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+    clearTemps(); // left over if the app was killed
+    protocol.handle(preview.SCHEME, preview.serve);
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());
   // Never exit before the drive has been flushed and handed back.
   app.on('will-quit', (e) => {
     e.preventDefault();
+    clearTemps();
     // app.quit() is ignored while this event is still being handled.
     release().catch(console.error).finally(() => setImmediate(() => app.exit()));
   });

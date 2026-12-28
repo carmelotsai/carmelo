@@ -17,6 +17,7 @@ const ERR = {
   MULTI_PARTITION: '這個磁碟有多個分割區，為避免誤刪其他分割區，請改用「磁碟工具程式」。沒有刪除任何資料。',
   FORMAT_FAILED: '格式化失敗，請確認沒有程式正在使用隨身碟，再試一次。',
   FORMAT_HALF: '隨身碟已經清空，但沒有完成格式化。請重新插入後再格式化一次。',
+  OPEN_FAILED: '找不到可以開啟這種檔案的程式。', NOT_A_FILE: '這不是一般檔案。',
   PRIVACY: '請先在系統設定開啟「完全取用磁碟」，再重新打開程式。', BAD_PASSWORD: '密碼不正確。',
   NOT_ADMIN: '這個帳號不是管理者，請改用管理者帳號登入。',
   UNMOUNT_BUSY: '隨身碟正被其他程式使用。請關閉開啟中的檔案或視窗後再試。',
@@ -80,7 +81,9 @@ class Pane {
         this.pick(n, e.shiftKey, false);
         this.ul.children[n].scrollIntoView({ block: 'nearest' });
       } else if (e.key === 'Enter' && this.sel.size === 1) this.enter([...this.sel][0]);
-      else if (e.key === 'Backspace' && !e.metaKey && !e.ctrlKey) this.up();
+      else if (e.key === ' ' && !e.metaKey && !e.ctrlKey) {
+        if (!e.repeat && this.sel.size === 1) previewFile(this, this.items[[...this.sel][0]]);
+      } else if (e.key === 'Backspace' && !e.metaKey && !e.ctrlKey) this.up();
       else if (e.key === 'a' && (e.metaKey || e.ctrlKey)) {
         this.items.forEach((x, i) => x.type !== 'o' && this.sel.add(i));
         this.mark();
@@ -146,7 +149,11 @@ class Pane {
     $('footer span', this.el).textContent = t;
   }
 
-  async enter(i) { if (this.items[i].type === 'd') await this.go(this.items[i].path); }
+  async enter(i) {
+    const x = this.items[i];
+    if (x.type === 'd') await this.go(x.path);
+    else if (x.type === 'f') await openFile(this, x);
+  }
 
   async up() {
     if (!this.path || this.path === this.root) return;
@@ -322,26 +329,34 @@ $('#eject').onclick = () => exclusive(async () => {
   await show(null);
 });
 
+// Shows the progress bar while fn runs.
+async function track(fn) {
+  const bar = $('#progress progress');
+  say('正在準備…');
+  bar.removeAttribute('value');
+  $('#progress').hidden = false;
+  $('#cancel').disabled = false;
+  copying = true;
+  rateOn(true);
+  try {
+    return await fn();
+  } finally {
+    copying = false;
+    rateOn(false);
+    $('#progress').hidden = true;
+  }
+}
+
 function copy(from, to, paths, dest, move = false) {
   return exclusive(async () => {
     const dst = to === 'drive' ? D : L;
     const src = from === 'drive' ? D : L;
-    const bar = $('#progress progress');
-    say('正在準備…');
-    bar.removeAttribute('value');
-    $('#progress').hidden = false;
-    $('#cancel').disabled = false;
     let r;
-    copying = true;
-    rateOn(true);
     try {
-      r = await call('copy', { from, to, paths, move, dest: dest || dst.path });
+      r = await track(() => call('copy', { from, to, paths, move, dest: dest || dst.path }));
     } catch (e) {
       r = { fatal: e.code, failed: [], skipped: [], renamed: [], copied: 0, moved: 0 };
     }
-    copying = false;
-    rateOn(false);
-    $('#progress').hidden = true;
     const lines = [
       ...r.failed.map((f) => `失敗：${f.path} — ${why(f.code)}`),
       ...r.skipped.map((f) => `${REASON[f.reason]}：${f.path}`),
@@ -497,6 +512,80 @@ document.ondrop = (e) => {
     : [...e.dataTransfer.files].map((f) => window.api.pathOf(f)).filter(Boolean);
   if (paths.length) copy(from ? from.side : 'local', t.pane.side, paths, t.dest);
 };
+
+/* ---------- open and preview ---------- */
+
+const failed = (what, x, e) => say(e.code === 'CANCELLED' ? '已停止。' : `無法${what}「${x.name}」：${why(e.code)}`);
+
+const openFile = (pane, x) => exclusive(async () => {
+  try {
+    const { copy: temp } = await track(() => call('openFile', pane.side, x.path));
+    say(temp ? `已開啟「${x.name}」的唯讀副本。要修改的話，請先把檔案複製到電腦。` : `已開啟「${x.name}」。`);
+  } catch (e) {
+    failed('開啟', x, e);
+  }
+});
+
+const pdlg = $('#preview');
+let previewed = null; // { pane, x }
+
+// On a Mac this opens Quick Look and returns null; elsewhere it is shown here.
+const previewFile = (pane, x) => exclusive(async () => {
+  if (x.type !== 'f') { say('資料夾沒有預覽，請按兩下打開。'); return; }
+  let r;
+  try {
+    r = await track(() => call('previewFile', pane.side, x.path));
+    say('');
+  } catch (e) {
+    failed('預覽', x, e);
+    return;
+  }
+  if (!r) return;
+  previewed = { pane, x };
+  $('h2', pdlg).textContent = x.name;
+  const body = $('.body', pdlg);
+  const none = () => {
+    const p = document.createElement('p');
+    p.textContent = '這種檔案無法預覽，請用預設程式開啟。';
+    body.replaceChildren(p);
+  };
+  if (r.kind === 'text') {
+    const pre = document.createElement('pre');
+    pre.textContent = r.text + (r.more ? '\n\n…（只顯示開頭的部分）' : '');
+    body.replaceChildren(pre);
+  } else if (r.kind === 'none') none();
+  else {
+    const m = document.createElement(r.kind === 'image' ? 'img' : r.kind);
+    m.onerror = none;
+    if (r.kind === 'image') {
+      m.alt = x.name;
+      m.onload = () => m.classList.toggle('small', m.naturalWidth < body.clientWidth && m.naturalHeight < body.clientHeight);
+    } else {
+      m.controls = true;
+      m.autoplay = true;
+    }
+    m.src = r.url;
+    body.replaceChildren(m);
+  }
+  if (!pdlg.open) pdlg.showModal();
+  body.focus();
+});
+pdlg.onclose = () => {
+  $('.body', pdlg).replaceChildren();
+  call('endPreview');
+  previewed?.pane.ul.focus();
+};
+$('[data-a=close]', pdlg).onclick = () => pdlg.close();
+$('[data-a=open]', pdlg).onclick = () => {
+  const { pane, x } = previewed;
+  pdlg.close();
+  openFile(pane, x);
+};
+pdlg.addEventListener('keydown', (e) => {
+  if (e.key !== ' ' || e.target.closest('button')) return;
+  e.preventDefault();
+  if (!e.repeat) pdlg.close();
+}, true);
 
 /* ---------- context menu, copy, cut, paste, delete ---------- */
 
@@ -686,7 +775,11 @@ function openMenu(pane, i, x, y) {
   const key = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`);
   const some = pane.sel.size > 0;
   const folder = i !== null && pane.sel.size === 1 && pane.items[i].type === 'd' ? pane.items[i] : null;
+  const one = i !== null && pane.sel.size === 1 ? pane.items[i] : null;
   const list = [
+    ['打開', '', !!one, () => pane.enter(i)],
+    ['預覽', '空白鍵', one?.type === 'f', () => previewFile(pane, one)],
+    null,
     ['複製', key('C'), some, () => pickUp(pane, false)],
     ['剪下', key('X'), some && pane.writable, () => pickUp(pane, true)],
     [folder ? '貼到這個資料夾裡' : '貼上', folder ? '' : key('V'), canPaste(pane),

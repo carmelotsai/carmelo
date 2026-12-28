@@ -159,6 +159,54 @@ const path = require('node:path');
   await msg('已刪除：1 個項目');
   await row('drive', '旅行照片1').waitFor({ state: 'detached' });
 
+  // double-click opens, the space bar previews
+  await app.evaluate(({ shell }) => { global.opened = []; shell.openPath = async (p) => { global.opened.push(p); return ''; }; });
+  const opened = () => app.evaluate(() => global.opened);
+  const png = await w.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 320, height: 200 });
+    const g = c.getContext('2d');
+    g.fillStyle = '#2a7';
+    g.fillRect(0, 0, 320, 200);
+    return c.toDataURL().split(',')[1];
+  });
+  fs.mkdirSync(path.join(home, '看'));
+  fs.writeFileSync(path.join(home, '看', '圖.png'), Buffer.from(png, 'base64'));
+  fs.writeFileSync(path.join(home, '看', 'b5.txt'), Buffer.from('b4fab8d5', 'hex')); // 測試 in Big5
+  fs.writeFileSync(path.join(home, '看', '表.xlsx'), 'x');
+  await w.locator('#places button', { hasText: '個人' }).click();
+  await row('local', '看').click();
+  await w.click('#toDrive');
+  await msg('已複製 3 個檔案');
+  await row('drive', '看').dblclick();
+  await row('drive', '圖.png').dblclick();
+  await msg('已開啟「圖.png」的唯讀副本');
+  const [tmpCopy] = await opened();
+  assert.ok(fs.readFileSync(tmpCopy).equals(Buffer.from(png, 'base64')));
+  assert.equal(fs.statSync(tmpCopy).mode & 0o222, 0);
+  await row('drive', '圖.png').click();
+  await w.keyboard.press('Space');
+  await w.waitForFunction(() => document.querySelector('#preview[open] img')?.naturalWidth === 320);
+  await shot('9-preview');
+  await w.keyboard.press('Space');
+  await w.locator('#preview[open]').waitFor({ state: 'detached' });
+  await w.keyboard.press('ArrowUp');
+  await row('drive', 'b5.txt').click();
+  await w.keyboard.press('Space');
+  await w.locator('#preview pre', { hasText: '測試' }).waitFor();
+  await w.keyboard.press('Escape');
+  await row('local', '看').dblclick();
+  await row('local', '表.xlsx').click();
+  await w.keyboard.press('Space');
+  await w.locator('#preview p', { hasText: '無法預覽' }).waitFor();
+  await w.click('#preview [data-a=open]');
+  await msg('已開啟「表.xlsx」');
+  assert.equal((await opened())[1], path.join(home, '看', '表.xlsx')); // on the computer: the file itself
+  await w.click('#local .up');
+  await w.click('#drive .up');
+  await row('local', '旅行照片').dblclick();
+  await row('local', '合照').waitFor();
+  await row('drive', '備份 2026').waitFor();
+
   // format: needs the typed name and a final yes
   await answer(0);
   await w.click('#format');

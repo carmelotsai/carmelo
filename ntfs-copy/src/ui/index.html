@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src preview:; media-src preview:">
 <title>NTFS 隨身碟複製工具</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -70,6 +70,10 @@
     <button data-a="rename">兩個都保留</button>
     <button data-a="overwrite" class="primary">取代</button>
   </div>
+</dialog>
+<dialog id="preview" aria-labelledby="previewName">
+  <header><h2 id="previewName"></h2><button data-a="open">用預設程式開啟</button><button data-a="close">關閉</button></header>
+  <div class="body" tabindex="0"></div>
 </dialog>
 <div id="menu" role="menu" hidden></div>
 
