@@ -49,7 +49,8 @@
 
 /* Error codes shared with src/lib/helper-fs.js */
 enum { E_OK, E_IO, E_NOENT, E_EXIST, E_NOSPC, E_ACCES, E_NOTDIR, E_ISDIR,
-       E_INVAL, E_HIBERNATED, E_UNCLEAN, E_NOTNTFS, E_ROFS, E_UNSUPPORTED };
+       E_INVAL, E_HIBERNATED, E_UNCLEAN, E_NOTNTFS, E_ROFS, E_UNSUPPORTED,
+       E_GONE };
 
 static int map_errno(int e)
 {
@@ -70,6 +71,15 @@ static int map_errno(int e)
 /* ---------- device layer: raw disks only accept sector-aligned I/O ---------- */
 
 static int dev_fd = -1;
+static int dev_gone;		/* unplugged: nothing can succeed any more */
+
+static s64 dev_failed(void)
+{
+	if (errno == ENXIO || errno == ENODEV)
+		dev_gone = 1;
+	return -1;
+}
+
 static s64 dev_block = 512;
 static u8 *bounce;		/* MAX_IO + one block at each end */
 static s64 dev_pos;
@@ -82,7 +92,7 @@ static s64 raw_read(void *b, s64 n, s64 off)
 		if (r < 0 && errno == EINTR)
 			continue;
 		if (r < 0)
-			return -1;
+			return dev_failed();
 		if (!r)
 			break;
 		done += r;
@@ -100,7 +110,7 @@ static s64 raw_write(const void *b, s64 n, s64 off)
 		if (r <= 0) {
 			if (!r)
 				errno = EIO;
-			return -1;
+			return dev_failed();
 		}
 		done += r;
 	}
@@ -1197,6 +1207,8 @@ int main(int argc, char **argv)
 		out_len = 0;
 		out_room(5);
 		code = dispatch(h[4]);
+		if (code && dev_gone)
+			code = E_GONE;
 		if (reply(code) || h[4] == 'Q')
 			break;
 	}

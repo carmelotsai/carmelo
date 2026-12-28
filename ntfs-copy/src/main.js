@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, shell } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const drives = require('./lib/drives');
@@ -333,6 +333,7 @@ async function copy({ from, to, paths, dest, move }) {
   const ac = new AbortController();
   job = { ac, answer: null };
   let last = 0;
+  const awake = powerSaveBlocker.start('prevent-app-suspension'); // sleep would cut the drive off
   try {
     return await copyAll({
       src, dst, move: !!move, destDir: dest, signal: ac.signal,
@@ -349,6 +350,7 @@ async function copy({ from, to, paths, dest, move }) {
       },
     });
   } finally {
+    powerSaveBlocker.stop(awake);
     job = null;
   }
 }

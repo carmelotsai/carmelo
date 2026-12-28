@@ -333,12 +333,14 @@ function copy(from, to, paths, dest, move = false) {
     $('#cancel').disabled = false;
     let r;
     copying = true;
+    rateOn(true);
     try {
       r = await call('copy', { from, to, paths, move, dest: dest || dst.path });
     } catch (e) {
       r = { fatal: e.code, failed: [], skipped: [], renamed: [], copied: 0, moved: 0 };
     }
     copying = false;
+    rateOn(false);
     $('#progress').hidden = true;
     const lines = [
       ...r.failed.map((f) => `失敗：${f.path} — ${why(f.code)}`),
@@ -360,8 +362,47 @@ $('#toDrive').onclick = () => copy('local', 'drive', L.chosen());
 $('#toLocal').onclick = () => copy('drive', 'local', D.chosen());
 $('#cancel').onclick = () => { $('#cancel').disabled = true; call('cancel'); };
 
+// Speed over the last 20 seconds, and how long the drive has been silent. Cheap USB
+// drives pause for many seconds at a time, which must not look like a crash.
+let samples = [];
+let ticker = null;
+function duration(s) {
+  if (s < 60) return '不到 1 分鐘';
+  const m = Math.round(s / 60);
+  return m < 60 ? `約 ${m} 分鐘` : `約 ${Math.floor(m / 60)} 小時 ${m % 60} 分鐘`;
+}
+function showRate() {
+  const now = Date.now();
+  const last = samples[samples.length - 1];
+  if (!last) return;
+  const quiet = Math.floor((now - last.at) / 1000);
+  if (quiet >= 5) {
+    $('#rate').textContent = `隨身碟忙碌中，已等待 ${quiet} 秒…${quiet >= 120 ? '如果一直沒有變化，隨身碟可能已經斷線。' : ''}`;
+    return;
+  }
+  while (samples.length > 2 && now - samples[1].at > 20000) samples.shift();
+  const speed = (last.bytes - samples[0].bytes) / ((now - samples[0].at) / 1000);
+  $('#rate').textContent = now - samples[0].at < 2000 || !(speed > 0) ? ''
+    : `每秒 ${size(speed)}，剩下${duration((last.total - last.bytes) / speed)}`;
+}
+function rate(p) {
+  const last = samples[samples.length - 1];
+  if (!last || p.bytes !== last.bytes || p.files !== last.files) {
+    samples.push({ at: Date.now(), bytes: p.bytes, files: p.files, total: p.totalBytes });
+  }
+}
+function rateOn(on) {
+  clearInterval(ticker);
+  samples = [];
+  $('#rate').textContent = '';
+  $('#rate').hidden = !on;
+  if (on) ticker = setInterval(showRate, 1000);
+}
+
 window.api.onProgress((p) => {
   if (!copying) return;
+  if (p.phase === 'copy') rate(p);
+  else samples = [];
   const bar = $('#progress progress');
   if (p.phase === 'scan') $('#message').textContent = '正在計算檔案數量…';
   else if (p.phase === 'flush') {
