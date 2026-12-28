@@ -117,32 +117,14 @@ static s64 raw_write(const void *b, s64 n, s64 off)
 	return done;
 }
 
-/* mkntfs writes one cluster at a time, and each write to a raw disk is a round
- * trip to the drive. While formatting, adjacent writes are joined. */
-static int wc_on;
-static u8 wc_buf[MAX_IO];
-static s64 wc_off, wc_len;
-
-static s64 write_through(const void *buf, s64 count, s64 off);
-
-static int wc_flush(void)
-{
-	s64 n = wc_len;
-	wc_len = 0;
-	return n && write_through(wc_buf, n, wc_off) != n ? -1 : 0;
-}
-
-static s64 d_pread(struct ntfs_device *dev, void *buf, s64 count, s64 off)
+static s64 read_through(void *buf, s64 count, s64 off)
 {
 	s64 done = 0;
-	(void)dev;
-	if (wc_flush())
-		return -1;
 	while (done < count) {
 		s64 pos = off + done, start = pos & ~(dev_block - 1);
 		s64 n = count - done > MAX_IO ? MAX_IO : count - done;
 		s64 end = (pos + n + dev_block - 1) & ~(dev_block - 1);
-		s64 got = raw_read(bounce, end - start, start) ;
+		s64 got = raw_read(bounce, end - start, start);
 		if (got < 0)
 			return done ? done : -1;
 		got -= pos - start;
@@ -184,22 +166,226 @@ static s64 write_through(const void *buf, s64 count, s64 off)
 	return done;
 }
 
+/*
+ * Metadata cache. Storing one small file changes the same few blocks many times,
+ * and on a raw disk each change is a round trip to the drive. Small writes stay
+ * here until the operation is complete (see main), then go out once, in order.
+ * File contents and other large transfers pass straight through.
+ */
+#define CACHE_BYTES (16 << 20)
+#define CACHE_IO 65536		/* requests up to this size are cached */
+
+struct block {
+	s64 no;			/* -1: unused */
+	int next;		/* hash chain */
+	u8 dirty, used;
+};
+static struct block *blk;
+static u8 *blk_data;
+static int *blk_hash;
+static int blk_n, blk_hand, blk_dirty;
+static s64 blk_size, blk_end;	/* a last, partial block is never cached */
+static int direct;		/* set while file contents are written */
+
+static s64 device_size(void);
+
+static int cache_init(void)
+{
+	int i;
+	blk_size = dev_block > 4096 ? dev_block : 4096;
+	blk_n = CACHE_BYTES / blk_size;
+	blk_end = device_size() / blk_size;
+	blk = calloc(blk_n, sizeof *blk);
+	blk_data = malloc(CACHE_BYTES);
+	blk_hash = malloc(blk_n * sizeof *blk_hash);
+	if (!blk || !blk_data || !blk_hash)
+		return -1;
+	for (i = 0; i < blk_n; i++) {
+		blk[i].no = -1;
+		blk_hash[i] = -1;
+	}
+	return 0;
+}
+
+static int cache_find(s64 no)
+{
+	int i = blk_hash[no % blk_n];
+	while (i >= 0 && blk[i].no != no)
+		i = blk[i].next;
+	return i;
+}
+
+static void cache_drop(int i)
+{
+	int *p = &blk_hash[blk[i].no % blk_n];
+	while (*p != i)
+		p = &blk[*p].next;
+	*p = blk[i].next;
+	blk_dirty -= blk[i].dirty;
+	blk[i].no = -1;
+	blk[i].dirty = 0;
+}
+
+static int by_no(const void *a, const void *b)
+{
+	s64 x = blk[*(const int*)a].no, y = blk[*(const int*)b].no;
+	return x < y ? -1 : x > y;
+}
+
+/* Blocks that cannot be written are dropped and reported, as if never cached. */
+static int cache_flush(void)
+{
+	static u8 *run;
+	int *list, i, j, k, n = 0, err = 0;
+
+	if (!blk_dirty)
+		return 0;
+	if (!run && !(run = malloc(MAX_IO)))
+		return -1;
+	if (!(list = malloc(blk_dirty * sizeof *list)))
+		return -1;
+	for (i = 0; i < blk_n; i++)
+		if (blk[i].dirty)
+			list[n++] = i;
+	qsort(list, n, sizeof *list, by_no);
+	for (i = 0; i < n; i = j) {
+		s64 len = 0;
+		for (j = i; j < n && blk[list[j]].no == blk[list[i]].no + (j - i)
+				&& len < MAX_IO; j++, len += blk_size)
+			memcpy(run + len, blk_data + list[j] * blk_size, blk_size);
+		if (write_through(run, len, blk[list[i]].no * blk_size) != len)
+			err = errno ? errno : EIO;
+		for (k = i; k < j; k++) {
+			if (err)
+				cache_drop(list[k]);
+			else {
+				blk[list[k]].dirty = 0;
+				blk_dirty--;
+			}
+		}
+	}
+	free(list);
+	errno = err;
+	return err ? -1 : 0;
+}
+
+/* Finds or loads a block. With load unset the caller overwrites all of it. */
+static int cache_get(s64 no, int load)
+{
+	int i = cache_find(no);
+	if (i >= 0) {
+		blk[i].used = 1;
+		return i;
+	}
+	if (blk_dirty >= blk_n / 2 && cache_flush())
+		return -1;
+	for (;; blk_hand = (blk_hand + 1) % blk_n) {
+		i = blk_hand;
+		if (blk[i].no < 0)
+			break;
+		if (blk[i].dirty)
+			continue;
+		if (!blk[i].used) {
+			cache_drop(i);
+			break;
+		}
+		blk[i].used = 0;
+	}
+	blk_hand = (blk_hand + 1) % blk_n;
+	if (load) {
+		s64 r = read_through(blk_data + i * blk_size, blk_size, no * blk_size);
+		if (r != blk_size) {
+			if (r >= 0)
+				errno = EIO;
+			return -1;
+		}
+	}
+	blk[i].no = no;
+	blk[i].used = 1;
+	blk[i].next = blk_hash[no % blk_n];
+	blk_hash[no % blk_n] = i;
+	return i;
+}
+
+/* Copies between buf and those parts of the range that are cached. */
+static void cache_overlay(u8 *buf, s64 count, s64 off, int store)
+{
+	s64 no;
+	for (no = off / blk_size; no * blk_size < off + count; no++) {
+		s64 a = no * blk_size, z = a + blk_size;
+		int i = cache_find(no);
+		if (i < 0)
+			continue;
+		if (a < off)
+			a = off;
+		if (z > off + count)
+			z = off + count;
+		if (store)
+			memcpy(blk_data + i * blk_size + a % blk_size, buf + (a - off), z - a);
+		else
+			memcpy(buf + (a - off), blk_data + i * blk_size + a % blk_size, z - a);
+	}
+}
+
+static int cacheable(s64 count, s64 off)
+{
+	return count > 0 && count <= CACHE_IO && off >= 0
+		&& off + count <= blk_end * blk_size;
+}
+
+static s64 d_pread(struct ntfs_device *dev, void *buf, s64 count, s64 off)
+{
+	s64 done = 0;
+	(void)dev;
+	if (!cacheable(count, off)) {
+		done = read_through(buf, count, off);
+		if (done > 0)
+			cache_overlay(buf, done, off, 0);
+		return done;
+	}
+	while (done < count) {
+		s64 in = (off + done) % blk_size, n = blk_size - in;
+		int i = cache_get((off + done) / blk_size, 1);
+		if (i < 0)
+			return done ? done : -1;
+		if (n > count - done)
+			n = count - done;
+		memcpy((u8*)buf + done, blk_data + i * blk_size + in, n);
+		done += n;
+	}
+	return done;
+}
+
 static s64 d_pwrite(struct ntfs_device *dev, const void *buf, s64 count, s64 off)
 {
+	s64 done = 0;
 	if (NDevReadOnly(dev)) {
 		errno = EROFS;
 		return -1;
 	}
 	NDevSetDirty(dev);
-	if (!wc_on || count > MAX_IO)
-		return wc_flush() ? -1 : write_through(buf, count, off);
-	if (wc_len && (off != wc_off + wc_len || wc_len + count > MAX_IO) && wc_flush())
-		return -1;
-	if (!wc_len)
-		wc_off = off;
-	memcpy(wc_buf + wc_len, buf, count);
-	wc_len += count;
-	return count;
+	if (direct || !cacheable(count, off)) {
+		done = write_through(buf, count, off);
+		if (done > 0)
+			cache_overlay((u8*)buf, done, off, 1);
+		return done;
+	}
+	while (done < count) {
+		s64 in = (off + done) % blk_size, n = blk_size - in;
+		int i;
+		if (n > count - done)
+			n = count - done;
+		i = cache_get((off + done) / blk_size, n != blk_size);
+		if (i < 0)
+			return done ? done : -1;
+		memcpy(blk_data + i * blk_size + in, (const u8*)buf + done, n);
+		if (!blk[i].dirty) {
+			blk[i].dirty = 1;
+			blk_dirty++;
+		}
+		done += n;
+	}
+	return done;
 }
 
 static int d_open(struct ntfs_device *dev, int flags)
@@ -228,7 +414,7 @@ static int d_sync(struct ntfs_device *dev)
 {
 	if (NDevReadOnly(dev) || !NDevDirty(dev))
 		return 0;
-	if (wc_flush() || fsync_device())
+	if (cache_flush() || fsync_device())
 		return -1;
 	NDevClearDirty(dev);
 	return 0;
@@ -524,11 +710,9 @@ static int do_format(const char *label, u64 start)
 	snprintf(sectors, sizeof sectors, "%lld", (long long)(size / dev_block));
 	snprintf(sec, sizeof sec, "%d", (int)dev_block);
 	snprintf(first, sizeof first, "%llu", (unsigned long long)start);
-	wc_on = 1;
 	r = mkntfs_main(sizeof argv / sizeof *argv - 1, argv);
-	if (wc_flush())
+	if (cache_flush())
 		r = 1;
-	wc_on = 0;
 	ntfs_log_set_handler(ntfs_log_handler_stderr);
 	return r || fsync_device() ? E_IO : E_OK;
 }
@@ -926,7 +1110,9 @@ static int do_write(const u8 *b, u32 n)
 	if (!xf.ni || n > xf.size - xf.pos)
 		return E_INVAL;
 	while (n) {
+		direct = 1;	/* a failure must show before the file gets its name */
 		r = ntfs_attr_pwrite(xf.na, xf.pos, n, b);
+		direct = 0;
 		if (r <= 0)
 			return r < 0 ? map_errno(errno) : E_IO;
 		xf.pos += r;
@@ -1183,7 +1369,7 @@ int main(int argc, char **argv)
 	}
 	ntfs_log_set_handler(ntfs_log_handler_stderr);
 	if (posix_memalign((void**)&bounce, 65536, MAX_IO + 2 * 65536)
-	    || !(req = malloc(MAX_REQ)))
+	    || !(req = malloc(MAX_REQ)) || (!open_err && cache_init()))
 		return 1;
 
 	/* greeting: did the device open? */
@@ -1207,6 +1393,10 @@ int main(int argc, char **argv)
 		out_len = 0;
 		out_room(5);
 		code = dispatch(h[4]);
+		/* An open file is not on the drive yet: until it is finished
+		 * nothing refers to it, and a crash loses only that file. */
+		if (!((h[4] == 'W' || h[4] == 'w') && !code) && cache_flush() && !code)
+			code = map_errno(errno);
 		if (code && dev_gone)
 			code = E_GONE;
 		if (reply(code) || h[4] == 'Q')

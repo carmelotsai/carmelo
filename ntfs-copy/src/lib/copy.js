@@ -197,16 +197,24 @@ async function copyFile(src, dst, item, dir, name, overwrite, signal, onBytes) {
   const r = await src.openRead(item.path);
   try {
     const w = await dst.openWrite(dir, name, r.size, r.mtime, overwrite);
+    let next = null; // the following chunk is read while this one is written
     try {
+      const ahead = (left) => {
+        next = left > 0 ? r.read(Math.min(CHUNK, left)) : null;
+        if (next) next.catch(() => {}); // reported when awaited
+      };
+      ahead(r.size);
       for (let left = r.size; left > 0;) {
         if (signal.aborted) throw cancelled();
-        const buf = await r.read(Math.min(CHUNK, left));
+        const buf = await next;
         if (!buf.length) throw Object.assign(new Error('source changed'), { code: 'CHANGED' });
-        await w.write(buf);
         left -= buf.length;
+        ahead(left);
+        await w.write(buf);
         onBytes(buf.length);
       }
     } catch (e) {
+      await Promise.resolve(next).catch(() => {});
       await w.abort().catch(() => {});
       throw e;
     }

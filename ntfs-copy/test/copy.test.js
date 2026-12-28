@@ -437,3 +437,52 @@ test('which disks may be erased on a Mac', async () => {
   await no({ drive: { size: 1 } }, 'DRIVE_CHANGED');
   await no({ drive: { name: 'My Passport' } }, 'DRIVE_CHANGED');
 });
+
+test('a copy that is killed leaves only complete files', linux, async (t) => {
+  const d = tmp(t);
+  fs.chmodSync(d, 0o755);
+  const a = path.join(d, 'a');
+  fs.mkdirSync(a);
+  const files = new Map();
+  for (let i = 0; i < 400; i++) {
+    const b = crypto.randomBytes(i % 40 === 7 ? 3 << 20 : 100 + i * 37);
+    files.set(`f${i}`, b);
+    fs.writeFileSync(path.join(a, `f${i}`), b);
+  }
+  for (const stop of [3, 41, 150, 333]) {
+    const sub = path.join(d, `k${stop}`);
+    fs.mkdirSync(sub);
+    const img = image(sub, 128);
+    const h = await open(img, {}, { NTFS_HELPER_TEST_BLOCK: '512' });
+    let killed = false;
+    const r = await run({
+      src: new LocalFS(), dst: h, sources: [src(a)], destDir: '/',
+      onProgress: (p) => {
+        if (killed || p.phase !== 'copy' || p.files < stop) return;
+        killed = true;
+        execFileSync('pkill', ['-KILL', '-f', img]);
+      },
+    });
+    assert.equal(r.fatal, 'DISCONNECTED');
+    const again = await open(img, { recover: true });
+    t.after(() => again.close());
+    const list = await again.list('/a');
+    assert.ok(list.length >= stop && list.length < 400, `${list.length} files`);
+    for (const e of list) {
+      assert.ok(files.has(e.name), e.name); // no temporary names either
+      const f = await again.openRead(`/a/${e.name}`);
+      const parts = [];
+      for (let left = f.size; left > 0; left -= parts.at(-1).length) parts.push(await f.read(Math.min(left, 1 << 20)));
+      await f.close();
+      assert.ok(Buffer.concat(parts).equals(files.get(e.name)), e.name);
+    }
+    // and the drive is still usable for the rest
+    const r2 = await run({
+      src: new LocalFS(), dst: again, sources: [src(a)], destDir: '/',
+      onConflict: () => ({ action: 'skip', all: true }),
+    });
+    assert.deepEqual([r2.fatal, r2.failed.length, r2.copied], [undefined, 0, 400 - list.length]);
+    await again.close();
+    assert.match(check(img), /processed successfully/);
+  }
+});
