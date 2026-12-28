@@ -70,6 +70,19 @@ const [img, sums, helper = path.join(__dirname, '../bin/ntfs-helper')] = process
   });
   console.log(r, `${Date.now() - t0} ms`);
   assert.deepEqual([r.fatal, r.failed, r.copied], [undefined, [], 253]);
+
+  // copy, move and delete inside the volume, for chkdsk to judge
+  await h.mkdir('/', 'dup');
+  await h.mkdir('/', 'dup2');
+  const inside = { src: h, dst: h, signal, onConflict: () => ({ action: 'skip' }) };
+  r = await copyAll({ ...inside, sources: [{ path: '/from-mac', name: 'from-mac' }], destDir: '/dup' });
+  assert.deepEqual([r.fatal, r.failed, r.copied], [undefined, [], 252]);
+  r = await copyAll({
+    ...inside, move: true, sources: [{ path: '/dup/from-mac', name: 'from-mac' }], destDir: '/dup2',
+  });
+  assert.deepEqual([r.fatal, r.failed, r.moved], [undefined, [], 1]);
+  await h.removeTree('/dup2/from-mac/子資料夾', signal);
+  await h.removeTree('/dup', signal);
   await h.close();
 
   const lines = [];

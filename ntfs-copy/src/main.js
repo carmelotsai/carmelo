@@ -6,6 +6,7 @@ const drives = require('./lib/drives');
 const { LocalFS } = require('./lib/local-fs');
 const { HelperFS } = require('./lib/helper-fs');
 const { copyAll } = require('./lib/copy');
+const { search } = require('./lib/search');
 const { isJunk, safeName } = require('./lib/names');
 
 // Development only: drive the whole app against an NTFS image file.
@@ -17,6 +18,7 @@ const HELPER = app.isPackaged
 const local = new LocalFS();
 let win = null;
 let current = null; // { drive, fs, root, unlocked }
+let searching = null; // AbortController
 let job = null; // { abort, answer }
 
 const err = (code) => Object.assign(new Error(code), { code });
@@ -48,6 +50,7 @@ const view = async () => {
 
 // Leaves the drive as we found it: flushed, and mounted by the system again.
 async function release({ remount = true } = {}) {
+  stopSearch();
   const c = current;
   current = null;
   if (!c || !c.unlocked) return;
@@ -99,6 +102,7 @@ async function explainPrivacy() {
 
 async function unlock() {
   if (job || !current || !current.drive.needsUnlock || current.unlocked) throw err('BUSY');
+  stopSearch();
   const { drive } = current;
   if (!TEST_IMAGE && drive.mount) {
     try {
@@ -152,6 +156,25 @@ async function list(s, dir) {
     .map((e) => ({ ...e, path: side(s).join(dir, e.name) }));
 }
 
+function stopSearch() {
+  if (searching) searching.abort();
+  searching = null;
+}
+
+// Results are sent as they are found; returns null when stopped or replaced.
+async function find(s, dir, query, id) {
+  stopSearch();
+  const ac = new AbortController();
+  searching = ac;
+  const r = await search(side(s), dir, query, {
+    signal: ac.signal,
+    onFound: (items) => { if (win) win.webContents.send('found', { id, items }); },
+  }).catch((e) => { if (ac.signal.aborted) return null; throw e; });
+  if (ac.signal.aborted) return null;
+  searching = null;
+  return r;
+}
+
 async function mkdir(s, dir, name) {
   if (job) throw err('BUSY');
   if (s === 'drive' && !(await view()).writable) throw err('EROFS');
@@ -159,23 +182,62 @@ async function mkdir(s, dir, name) {
   const clean = name.trim().normalize('NFC');
   // names starting with a dot are hidden, so the new folder would seem to vanish
   if (!clean || clean.startsWith('.') || safeName(clean, dst.windowsNames) !== clean) throw err('BAD_NAME');
-  if (await dst.stat(dst.join(dir, clean))) throw err('EEXIST');
-  await dst.mkdir(dir, clean);
+  let free = clean;
+  for (let n = 1; await dst.stat(dst.join(dir, free)); n++) free = `${clean}${n}`;
+  await dst.mkdir(dir, free);
   await dst.sync();
-  return clean;
+  return free;
 }
 
-async function copy({ to, paths, dest }) {
+// On the computer items go to the Trash; on the drive they are gone for good.
+async function remove(s, paths) {
+  if (job) throw err('BUSY');
+  if (s === 'drive' && !(await view()).writable) throw err('EROFS');
+  const f = side(s);
+  const one = paths.length === 1 ? `「${path.basename(paths[0])}」` : `這 ${paths.length} 個項目`;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning',
+    message: s === 'local' ? `要把${one}移到垃圾桶嗎？` : `要從隨身碟永久刪除${one}嗎？`,
+    detail: s === 'local' ? '' : '資料夾裡的所有內容也會一起刪除，而且無法復原。',
+    buttons: ['取消', s === 'local' ? '移到垃圾桶' : '永久刪除'],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (response !== 1) return null;
+  if (job) throw err('BUSY');
+  const ac = new AbortController();
+  job = { ac, answer: null };
+  const r = { removed: 0, failed: [] };
+  try {
+    for (const p of paths) {
+      if (ac.signal.aborted) break;
+      try {
+        if (s === 'local') await shell.trashItem(p);
+        else await f.removeTree(p, ac.signal);
+        r.removed++;
+      } catch (e) {
+        if (e.code === 'CANCELLED') break;
+        r.failed.push({ path: p, code: e.code || (s === 'local' ? 'TRASH_FAILED' : 'EIO') });
+      }
+    }
+    await f.sync();
+    return r;
+  } finally {
+    job = null;
+  }
+}
+
+async function copy({ from, to, paths, dest, move }) {
   if (job) throw err('BUSY');
   const dst = side(to);
-  const src = side(to === 'drive' ? 'local' : 'drive');
-  if (to === 'drive' && !(await view()).writable) throw err('EROFS');
+  const src = side(from);
+  if ((to === 'drive' || (move && from === 'drive')) && !(await view()).writable) throw err('EROFS');
   const ac = new AbortController();
   job = { ac, answer: null };
   let last = 0;
   try {
     return await copyAll({
-      src, dst, destDir: dest, signal: ac.signal,
+      src, dst, move: !!move, destDir: dest, signal: ac.signal,
       sources: paths.map((p) => ({ path: p, name: path.basename(p) || p })),
       onConflict: (q) => new Promise((ok) => {
         job.answer = ok;
@@ -218,6 +280,9 @@ const api = {
   list,
   copy,
   mkdir,
+  remove,
+  find,
+  stopSearch,
   cancel,
   eject,
   view,
@@ -244,7 +309,7 @@ for (const [name, fn] of Object.entries(api)) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1080, height: 700, minWidth: 820, minHeight: 520,
+    width: 1080, height: 700, minWidth: 900, minHeight: 520,
     title: 'NTFS 隨身碟複製工具',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true },
   });
@@ -253,8 +318,8 @@ function createWindow() {
   win.on('close', (e) => {
     if (!job) return;
     const r = dialog.showMessageBoxSync(win, {
-      type: 'question', message: '檔案還在複製，要停止並關閉嗎？',
-      buttons: ['繼續複製', '停止並關閉'], defaultId: 0, cancelId: 0,
+      type: 'question', message: '還在處理檔案，要停止並關閉嗎？',
+      buttons: ['繼續', '停止並關閉'], defaultId: 0, cancelId: 0,
     });
     if (r === 1) cancel();
     else e.preventDefault();

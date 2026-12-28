@@ -171,7 +171,7 @@ class HelperFS {
         a.writeUInt32LE(n);
         return this._call('r', a);
       },
-      close: async () => { await this._call('A'); },
+      close: async () => { await this._call('a'); },
     };
   }
 
@@ -182,6 +182,29 @@ class HelperFS {
       finish: async () => { await this._call('F'); },
       abort: async () => { await this._call('A'); },
     };
+  }
+
+  async canonical(p) { return p; }
+
+  // Moves within the volume without copying data. Fails with EEXIST if the name is taken.
+  async move(p, destDir) {
+    await this._call('N', str(path.posix.dirname(p)), str(path.posix.basename(p)), str(destDir));
+  }
+
+  // A file, a link, or an empty folder.
+  async removeOne(p) {
+    await this._call('D', str(path.posix.dirname(p)), str(path.posix.basename(p)));
+  }
+
+  async removeTree(p, signal) {
+    const st = await this.stat(p);
+    if (!st) throw fail('ENOENT');
+    const walk = async (q, type) => {
+      if (signal.aborted) throw fail('CANCELLED');
+      if (type === 'd') for (const e of await this.list(q)) await walk(this.join(q, e.name), e.type);
+      await this.removeOne(q);
+    };
+    await walk(p, st.type);
   }
 
   async sync() { await this._call('Y'); }

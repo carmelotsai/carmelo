@@ -10,6 +10,7 @@ const path = require('node:path');
 const { HelperFS } = require('../src/lib/helper-fs');
 const { LocalFS } = require('../src/lib/local-fs');
 const { copyAll } = require('../src/lib/copy');
+const { search } = require('../src/lib/search');
 const { safeName, numbered } = require('../src/lib/names');
 
 const HELPER = process.env.NTFS_HELPER || path.join(__dirname, '../bin/ntfs-helper');
@@ -258,10 +259,117 @@ test('local to local refuses copying into itself', async (t) => {
   const L = new LocalFS();
   const o = { src: L, dst: L, sources: [src(path.join(d, 'a'))] };
   assert.equal((await run({ ...o, destDir: path.join(d, 'a/b') })).fatal, 'INTO_ITSELF');
-  assert.equal((await run({ ...o, destDir: d })).fatal, 'SAME_FOLDER');
   fs.writeFileSync(path.join(d, 'a/f'), 'x');
   fs.mkdirSync(path.join(d, 'c'));
   const r = await run({ ...o, destDir: path.join(d, 'c') });
   assert.deepEqual([r.fatal, r.copied], [undefined, 1]);
   assert.equal(fs.readFileSync(path.join(d, 'c/a/f'), 'utf8'), 'x');
+});
+
+test('copy, move and delete inside an NTFS volume', linux, async (t) => {
+  const d = tmp(t);
+  const img = image(d, 32);
+  const h = await open(img, {});
+  t.after(() => h.close());
+  const L = new LocalFS();
+  const a = path.join(d, 'A');
+  fs.mkdirSync(path.join(a, 'sub'), { recursive: true });
+  const big = crypto.randomBytes(3 << 20);
+  fs.writeFileSync(path.join(a, 'sub', 'big'), big);
+  fs.writeFileSync(path.join(a, 'x.txt'), 'x');
+  await run({ src: L, dst: h, sources: [src(a)], destDir: '/' });
+  await h.mkdir('/', 'B');
+  const names = async (p) => (await h.list(p)).map((e) => e.name).sort();
+  const inside = { src: h, dst: h };
+
+  let r = await run({ ...inside, sources: [src('/A')], destDir: '/B' });
+  assert.deepEqual([r.fatal, r.failed, r.copied], [undefined, [], 2]);
+  r = await run({ ...inside, sources: [src('/A'), src('/A/x.txt')], destDir: '/' }); // duplicate
+  assert.equal(r.fatal, undefined);
+  assert.deepEqual(await names('/'), ['A', 'A (2)', 'B', 'x.txt']);
+  assert.deepEqual(await names('/A (2)'), ['sub', 'x.txt']);
+
+  // moving a full folder is a rename; the taken name goes through a real copy
+  r = await run({ ...inside, move: true, sources: [src('/A (2)')], destDir: '/B' });
+  assert.deepEqual([r.moved, r.copied], [1, 0]);
+  assert.deepEqual(await names('/B/A (2)/sub'), ['big']);
+  r = await run({
+    ...inside, move: true, sources: [src('/x.txt')], destDir: '/B/A', onConflict: () => ({ action: 'overwrite' }),
+  });
+  assert.deepEqual([r.moved, r.copied, r.failed], [1, 1, []]);
+  r = await run({
+    ...inside, move: true, sources: [src('/A')], destDir: '/B', onConflict: () => ({ action: 'skip', all: true }),
+  });
+  assert.deepEqual(await names('/A'), ['sub', 'x.txt']); // skipped files keep their source
+  assert.equal((await run({ ...inside, move: true, sources: [src('/B')], destDir: '/B/A' })).fatal, 'INTO_ITSELF');
+  await assert.rejects(h.move('/B', '/B/A'), { code: 'EINVAL' });
+  await assert.rejects(h.move('/B', '/b/a/SUB'), { code: 'EINVAL' });
+
+  await assert.rejects(h.removeOne('/B'), (e) => e.code !== undefined); // not empty
+  await assert.rejects(h.removeOne('/$MFT'), { code: 'EACCES' });
+  await assert.rejects(h.removeOne('/A/X.TXT'), { code: 'ENOENT' }); // exact names only
+  await h.removeTree('/A', new AbortController().signal);
+  assert.deepEqual(await names('/'), ['B']);
+  await h.close();
+  assert.match(check(img), /processed successfully/);
+  assert.ok(cat(img, '/B/A (2)/sub/big').equals(big));
+  assert.ok(cat(img, '/B/A/sub/big').equals(big));
+});
+
+test('cut and paste removes a source only after it is stored', async (t) => {
+  const d = tmp(t);
+  const L = new LocalFS();
+  const M = new LocalFS(); // a second volume, as far as the engine knows
+  const reset = () => {
+    fs.rmSync(path.join(d, 'from'), { recursive: true, force: true });
+    fs.rmSync(path.join(d, 'to'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(d, 'from/f/g'), { recursive: true });
+    fs.mkdirSync(path.join(d, 'to'));
+    for (const n of ['1', '2', 'g/3', '.DS_Store']) fs.writeFileSync(path.join(d, 'from/f', n), n);
+  };
+  const o = { src: L, dst: M, move: true, sources: [src(path.join(d, 'from/f'))], destDir: path.join(d, 'to') };
+  reset();
+  let r = await run(o);
+  assert.deepEqual([r.copied, r.moved, r.failed], [3, 1, []]);
+  assert.equal(fs.existsSync(path.join(d, 'from/f')), false);
+  assert.equal(fs.readFileSync(path.join(d, 'to/f/g/3'), 'utf8'), 'g/3');
+
+  reset(); // flushing fails: everything must still be there
+  M.sync = async () => { throw Object.assign(new Error(), { code: 'EIO' }); };
+  r = await run(o);
+  assert.equal(r.fatal, 'EIO');
+  assert.deepEqual(fs.readdirSync(path.join(d, 'from/f')).sort(), ['.DS_Store', '1', '2', 'g']);
+  delete M.sync;
+
+  reset(); // one file fails: it stays, with its folder
+  const w = M.openWrite.bind(M);
+  M.openWrite = (dir, name, ...a) => (name === '2' ? Promise.reject(Object.assign(new Error(), { code: 'EIO' })) : w(dir, name, ...a));
+  r = await run(o);
+  assert.equal(r.failed.length, 1);
+  assert.deepEqual(fs.readdirSync(path.join(d, 'from/f')).sort(), ['.DS_Store', '2']);
+  delete M.openWrite;
+
+  // the same folder reached through an alias must not be "moved" onto itself
+  if (process.platform !== 'win32') {
+    reset();
+    fs.symlinkSync(path.join(d, 'from'), path.join(d, 'alias'));
+    r = await run({ ...o, destDir: path.join(d, 'alias') });
+    assert.deepEqual([r.fatal, r.copied, r.moved], [undefined, 0, 0]);
+    assert.equal(fs.readFileSync(path.join(d, 'from/f/1'), 'utf8'), '1');
+  }
+});
+
+test('search', async (t) => {
+  const d = tmp(t);
+  fs.mkdirSync(path.join(d, '旅行 2025/Photos'), { recursive: true });
+  for (const n of ['Photo list.txt', '旅行 2025/Photos/IMG_photo.JPG', '旅行 2025/note.txt', '.photo']) fs.writeFileSync(path.join(d, n), '');
+  const find = async (q, o = {}) => {
+    const hits = [];
+    const r = await search(new LocalFS(), d, q, { signal: new AbortController().signal, onFound: (x) => hits.push(...x), ...o });
+    return [hits.map((h) => `${h.folder}|${h.name}`), r.truncated];
+  };
+  assert.deepEqual(await find('PHOTO'), [['|Photo list.txt', '旅行 2025|Photos', '旅行 2025 / Photos|IMG_photo.JPG'], false]);
+  assert.deepEqual(await find('photo img'), [['旅行 2025 / Photos|IMG_photo.JPG'], false]);
+  assert.deepEqual(await find('photo', { limit: 1 }), [['|Photo list.txt'], true]);
+  assert.deepEqual(await find('  '), [[], false]);
 });

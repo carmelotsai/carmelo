@@ -69,12 +69,16 @@ const path = require('node:path');
   // new folder: bad and duplicate names are refused, then drag things into it
   await w.click('#newFolder');
   const field = w.locator('#folder input');
-  for (const [bad, re] of [['a:b', '不能包含'], ['  ', '不能空白'], ['旅行照片', '同名']]) {
+  for (const [bad, re] of [['a:b', '不能包含'], ['  ', '不能空白']]) {
     await field.fill(bad);
     await field.press('Enter');
     await w.locator('#folder .error', { hasText: re }).waitFor();
   }
   await shot('4-folder');
+  await field.fill('旅行照片'); // taken: gets a number
+  await field.press('Enter');
+  await msg('已新增資料夾「旅行照片1」');
+  await w.click('#newFolder');
   await field.fill('備份 2026');
   await field.press('Enter');
   await msg('已新增資料夾「備份 2026」');
@@ -104,6 +108,56 @@ const path = require('node:path');
   await row('local', '會議記錄').waitFor();
   await msg('已複製 1 個檔案');
   assert.equal(fs.readFileSync(path.join(home, '旅行照片', '會議記錄.docx'), 'utf8'), 'doc');
+
+  // context menu: cut on the computer, paste into a folder on the drive
+  const item = (t) => w.locator('#menu button', { hasText: t });
+  await row('local', '會議記錄').click({ button: 'right' });
+  await shot('5-menu');
+  await item('剪下').click();
+  await row('drive', '旅行照片1').click({ button: 'right' });
+  await item('貼到這個資料夾裡').click();
+  await msg('已移動 1 個項目');
+  assert.equal(fs.existsSync(path.join(home, '旅行照片', '會議記錄.docx')), false);
+  // copy and paste in place with the keyboard
+  await row('drive', '會議記錄').click();
+  await w.keyboard.press('Control+c');
+  await w.keyboard.press('Control+v');
+  await row('drive', '會議記錄 (2)').waitFor();
+  await msg('已複製 1 個檔案');
+  // search from the top, including subfolders; results can be copied like any file
+  await w.click('#search');
+  await w.fill('#searchBar input', '合照');
+  await msg('找到 2 個項目');
+  await shot('6-search');
+  for (const width of [900, 1080]) { // the buttons must fit at the smallest size too
+    await app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows()[0].setSize(x, 700), width);
+    await w.waitForTimeout(300);
+    const over = await w.evaluate(() => [...document.querySelectorAll('.pane header')].some((h) => h.scrollWidth > h.clientWidth));
+    assert.equal(over, false, `header overflows at ${width}`);
+    if (width === 900) await shot('7-small');
+  }
+  await w.fill('#searchBar input', '沒有這個');
+  await msg('找到 0 個項目');
+  await w.fill('#searchBar input', '記錄'); // original, copy, and the one moved into a folder
+  await msg('找到 3 個項目');
+  await row('drive', '會議記錄 (2)').click();
+  await w.click('#toLocal');
+  await row('local', '會議記錄 (2)').waitFor();
+  await msg('已複製 1 個檔案');
+  await w.click('#searchClose');
+  await row('drive', '備份 2026').waitFor();
+  // delete: cancelling keeps it, confirming removes a full folder
+  const answer = (n) => app.evaluate(({ dialog }, r) => { dialog.showMessageBox = async () => ({ response: r }); }, n);
+  await answer(0);
+  await row('drive', '旅行照片1').click({ button: 'right' });
+  await item('刪除').click();
+  await msg('沒有刪除任何項目');
+  await row('drive', '旅行照片1').waitFor();
+  await answer(1);
+  await row('drive', '旅行照片1').click({ button: 'right' });
+  await item('刪除').click();
+  await msg('已刪除：1 個項目');
+  await row('drive', '旅行照片1').waitFor({ state: 'detached' });
 
   await w.click('#eject');
   await msg('可以安全拔除');

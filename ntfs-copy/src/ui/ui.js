@@ -9,6 +9,8 @@ const ERR = {
   NOTNTFS: '這不是有效的 NTFS 隨身碟。', UNSUPPORTED: '不支援這種特殊檔案。', EINVAL: '檔名或內容不被接受。',
   CHANGED: '複製途中檔案被修改。', EISDIR: '同名的項目是資料夾。', EEXIST: '已經有同名的項目。',
   BAD_NAME: '名稱不能空白、不能以「.」開頭或結尾，也不能包含 \\ / : * ? " < > |',
+  NOT_REMOVED: '已複製完成，但無法刪除來源，兩邊都有這個項目。',
+  TRASH_FAILED: '無法移到垃圾桶。',
   PRIVACY: '請先在系統設定開啟「完全取用磁碟」，再重新打開程式。', BAD_PASSWORD: '密碼不正確。',
   NOT_ADMIN: '這個帳號不是管理者，請改用管理者帳號登入。',
   UNMOUNT_BUSY: '隨身碟正被其他程式使用。請關閉開啟中的檔案或視窗後再試。',
@@ -45,6 +47,7 @@ function say(text, lines = []) {
 let busy = false;
 let copying = false; // progress events may arrive after the copy call has returned
 let drive = null;
+let clip = null; // { side, paths, cut, drive } picked up with copy or cut
 
 class Pane {
   constructor(side) {
@@ -71,13 +74,32 @@ class Pane {
         this.pick(n, e.shiftKey, false);
         this.ul.children[n].scrollIntoView({ block: 'nearest' });
       } else if (e.key === 'Enter' && this.sel.size === 1) this.enter([...this.sel][0]);
-      else if (e.key === 'Backspace') this.up();
+      else if (e.key === 'Backspace' && !e.metaKey && !e.ctrlKey) this.up();
       else if (e.key === 'a' && (e.metaKey || e.ctrlKey)) {
         this.items.forEach((x, i) => x.type !== 'o' && this.sel.add(i));
         this.mark();
-      } else return;
+      } else if (this.command(e)) { /* handled */ } else return;
       e.preventDefault();
     };
+  }
+
+  command(e) {
+    const mod = window.api.platform === 'darwin' ? e.metaKey : e.ctrlKey;
+    const k = e.key.toLowerCase();
+    if (e.key === 'Delete' || (mod && e.key === 'Backspace')) removeSelected(this);
+    else if (mod && k === 'c') pickUp(this, false);
+    else if (mod && k === 'x') pickUp(this, true);
+    else if (mod && k === 'v') paste(this, this.path);
+    else return false;
+    return true;
+  }
+
+  get writable() { return this.side === 'local' || !!drive?.writable; }
+
+  // Search results can hold a folder and things inside it: the folder covers both.
+  chosen() {
+    const all = [...this.sel].map((i) => this.items[i].path);
+    return all.filter((p) => !all.some((q) => q !== p && (p.startsWith(`${q}/`) || p.startsWith(`${q}\\`))));
   }
 
   at(e) {
@@ -131,6 +153,7 @@ class Pane {
     try {
       const items = await call('list', this.side, p);
       if (seq !== this.seq) return; // a newer navigation won
+      if (this === D) closeSearch();
       this.items = items;
       this.path = p;
       this.sel.clear();
@@ -144,6 +167,7 @@ class Pane {
 
   clear(text) {
     this.seq++;
+    if (this === D) closeSearch();
     this.items = [];
     this.sel.clear();
     this.path = null;
@@ -159,28 +183,39 @@ class Pane {
     const span = $('.path span', this.el);
     span.textContent = shown;
     span.title = shown;
-    this.ul.replaceChildren(...this.items.map((x) => {
-      const li = document.createElement('li');
-      li.role = 'option';
-      li.draggable = true;
-      if (x.type === 'o') li.className = 'other';
-      for (const [c, t] of [['icon', { d: '📁', f: '📄', o: '🔗' }[x.type]], ['name', x.name],
-        ['size', x.type === 'f' ? size(x.size) : '']]) {
-        const s = document.createElement('span');
-        s.className = c;
-        s.textContent = t;
-        li.append(s);
-      }
-      li.title = x.name;
-      return li;
-    }));
-    if (!this.items.length) {
-      const li = document.createElement('li');
-      li.className = 'empty';
-      li.textContent = empty;
-      this.ul.append(li);
-    }
+    this.ul.replaceChildren(...this.items.map((x) => this.row(x)));
+    if (!this.items.length) this.note(empty);
     this.mark();
+  }
+
+  row(x) {
+    const li = document.createElement('li');
+    li.role = 'option';
+    li.draggable = true;
+    if (x.type === 'o') li.className = 'other';
+    if (clip?.cut && clip.side === this.side && clip.paths.includes(x.path)) li.className = 'cut';
+    for (const [c, t] of [['icon', { d: '📁', f: '📄', o: '🔗' }[x.type]], ['name', x.name],
+      ['size', x.type === 'f' ? size(x.size) : '']]) {
+      const s = document.createElement('span');
+      s.className = c;
+      s.textContent = t;
+      li.append(s);
+    }
+    li.title = x.name;
+    if (x.folder !== undefined) { // a search result: say where it is
+      const w = document.createElement('small');
+      w.textContent = x.folder || '目前的資料夾';
+      $('.name', li).append(w);
+      li.title = x.folder ? `${x.folder} / ${x.name}` : x.name;
+    }
+    return li;
+  }
+
+  note(text) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = text;
+    this.ul.append(li);
   }
 }
 
@@ -191,6 +226,7 @@ function buttons() {
   $('#toDrive').disabled = busy || !L.sel.size || !drive?.writable || !D.path;
   $('#toLocal').disabled = busy || !D.sel.size || !L.path;
   $('#eject').disabled = busy || !drive;
+  $('#search').disabled = busy || !D.path;
   $('#newFolder').disabled = busy || !drive?.writable || !D.path;
   $('#drives').disabled = busy;
   $('#unlock').disabled = busy;
@@ -279,9 +315,10 @@ $('#eject').onclick = () => exclusive(async () => {
   await show(null);
 });
 
-function copy(to, paths, dest) {
+function copy(from, to, paths, dest, move = false) {
   return exclusive(async () => {
     const dst = to === 'drive' ? D : L;
+    const src = from === 'drive' ? D : L;
     const bar = $('#progress progress');
     say('正在準備…');
     bar.removeAttribute('value');
@@ -290,9 +327,9 @@ function copy(to, paths, dest) {
     let r;
     copying = true;
     try {
-      r = await call('copy', { to, paths, dest: dest || dst.path });
+      r = await call('copy', { from, to, paths, move, dest: dest || dst.path });
     } catch (e) {
-      r = { fatal: e.code, failed: [], skipped: [], renamed: [], copied: 0 };
+      r = { fatal: e.code, failed: [], skipped: [], renamed: [], copied: 0, moved: 0 };
     }
     copying = false;
     $('#progress').hidden = true;
@@ -301,18 +338,19 @@ function copy(to, paths, dest) {
       ...r.skipped.map((f) => `${REASON[f.reason]}：${f.path}`),
       ...r.renamed.map((f) => `檔名含有目的地不允許的字元，已改名為「${f.to}」：${f.path}`),
     ];
-    let t = `已複製 ${r.copied} 個檔案。`;
+    let t = move ? `已移動 ${r.moved} 個項目。` : `已複製 ${r.copied} 個檔案。`;
     if (r.fatal) t = `複製中斷：${why(r.fatal)}已完成 ${r.copied} 個檔案。`;
     else if (r.cancelled) t = `已停止，完成 ${r.copied} 個檔案。`;
     if (r.failed.length) t += `有 ${r.failed.length} 個項目失敗。`;
-    if (to === 'drive' && !r.fatal) t += '拔除前請先按「退出」。';
+    if ((to === 'drive' || (move && from === 'drive')) && !r.fatal) t += '拔除前請先按「退出」。';
     drive = await call('view').catch(() => drive);
     await dst.go(dst.path);
+    if (src !== dst && move) await src.go(src.path);
     say(t, lines);
   });
 }
-$('#toDrive').onclick = () => copy('drive', [...L.sel].map((i) => L.items[i].path));
-$('#toLocal').onclick = () => copy('local', [...D.sel].map((i) => D.items[i].path));
+$('#toDrive').onclick = () => copy('local', 'drive', L.chosen());
+$('#toLocal').onclick = () => copy('drive', 'local', D.chosen());
 $('#cancel').onclick = () => { $('#cancel').disabled = true; call('cancel'); };
 
 window.api.onProgress((p) => {
@@ -400,30 +438,226 @@ document.ondrop = (e) => {
     }
     return;
   }
-  const paths = from ? [...from.sel].map((i) => from.items[i].path)
+  const paths = from ? from.chosen()
     : [...e.dataTransfer.files].map((f) => window.api.pathOf(f)).filter(Boolean);
-  if (paths.length) copy(t.pane.side, paths, t.dest);
+  if (paths.length) copy(from ? from.side : 'local', t.pane.side, paths, t.dest);
 };
 
+/* ---------- context menu, copy, cut, paste, delete ---------- */
+
+function pickUp(pane, cut) {
+  if (busy || !pane.sel.size) return;
+  if (cut && !pane.writable) { say('隨身碟目前是唯讀的，請先按「啟用寫入」。'); return; }
+  clip = { side: pane.side, paths: pane.chosen(), cut, drive: drive?.id };
+  [L, D].forEach((p) => [...p.ul.children].forEach((li, i) => li.classList.toggle('cut',
+    cut && p === pane && !!p.items[i] && clip.paths.includes(p.items[i].path))));
+  say(`已${cut ? '剪下' : '複製'} ${clip.paths.length} 個項目，請到目的地按右鍵選「貼上」。`);
+}
+
+const canPaste = (pane) => !busy && !!clip && !!pane.path && pane.writable
+  && (clip.side === 'local' || clip.drive === drive?.id);
+
+async function paste(pane, dest) {
+  if (!canPaste(pane)) {
+    if (clip && !busy && pane === D && drive?.canUnlock) say('隨身碟目前是唯讀的，請先按「啟用寫入」。');
+    return;
+  }
+  const c = clip;
+  if (c.cut) clip = null; // the sources will be gone
+  await copy(c.side, pane.side, c.paths, dest, c.cut);
+}
+
+const removeSelected = (pane) => exclusive(async () => {
+  const paths = pane.chosen();
+  if (!paths.length) return;
+  if (!pane.writable) { say('隨身碟目前是唯讀的，請先按「啟用寫入」。'); return; }
+  say('正在刪除…');
+  try {
+    const r = await call('remove', pane.side, paths);
+    if (!r) { say('已取消，沒有刪除任何項目。'); return; }
+    drive = await call('view').catch(() => drive);
+    await pane.go(pane.path);
+    say(`${pane.side === 'local' ? '已移到垃圾桶' : '已刪除'}：${r.removed} 個項目。${r.failed.length ? `有 ${r.failed.length} 個項目失敗。` : ''}`,
+      r.failed.map((f) => `失敗：${f.path} — ${why(f.code)}`));
+  } catch (e) {
+    say(`無法刪除：${why(e.code)}`);
+    await pane.go(pane.path);
+  }
+});
+
+/* ---------- search ---------- */
+
+const field = $('#searchBar input');
+let searchId = 0;
+let searchTimer;
+let showing = false; // the pane lists results instead of a folder
+
+function closeSearch() {
+  clearTimeout(searchTimer);
+  searchId++;
+  showing = false;
+  if ($('#searchBar').hidden) return;
+  $('#searchBar').hidden = true;
+  $('#search').setAttribute('aria-expanded', false);
+  call('stopSearch');
+}
+
+function openSearch() {
+  if ($('#search').disabled) return;
+  $('#searchBar').hidden = false;
+  $('#search').setAttribute('aria-expanded', true);
+  field.value = '';
+  field.focus();
+}
+
+// Leaves the results and shows the folder again.
+function leaveSearch() {
+  const back = showing;
+  closeSearch();
+  if (back) D.go(D.path);
+  D.ul.focus();
+}
+
+async function runSearch() {
+  clearTimeout(searchTimer);
+  if (busy || !D.path) return;
+  const q = field.value.trim();
+  const id = ++searchId;
+  if (!q) {
+    call('stopSearch');
+    if (!showing) return;
+    showing = false;
+    const items = await call('list', 'drive', D.path).catch(() => []);
+    if (id !== searchId) return;
+    D.items = items;
+    D.sel.clear();
+    D.draw();
+    return;
+  }
+  showing = true;
+  D.seq++;
+  D.items = [];
+  D.sel.clear();
+  D.draw('搜尋中…');
+  say(`正在搜尋「${q}」…`);
+  try {
+    const r = await call('find', 'drive', D.path, q, id);
+    if (id !== searchId || !r) return;
+    if (!D.items.length) D.draw(`找不到名稱包含「${q}」的項目`);
+    say(r.truncated ? `找到很多結果，只列出前 ${r.found} 個。請輸入更完整的名稱。` : `找到 ${r.found} 個項目。`);
+  } catch (e) {
+    if (id === searchId) say(`無法搜尋：${why(e.code)}`);
+  }
+}
+
+window.api.onFound(({ id, items }) => {
+  if (id !== searchId) return;
+  if (!D.items.length) D.ul.replaceChildren();
+  D.items.push(...items);
+  D.ul.append(...items.map((x) => D.row(x)));
+  D.mark();
+});
+$('#search').onclick = () => ($('#searchBar').hidden ? openSearch() : leaveSearch());
+$('#searchClose').onclick = leaveSearch;
+field.oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 350); };
+field.onkeydown = (e) => {
+  if (e.isComposing) return; // still choosing Chinese characters
+  if (e.key === 'Enter') runSearch();
+  else if (e.key === 'Escape') { e.preventDefault(); leaveSearch(); }
+};
+document.addEventListener('keydown', (e) => {
+  const mod = window.api.platform === 'darwin' ? e.metaKey : e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'f' && !$('dialog[open]')) { e.preventDefault(); openSearch(); }
+});
+
+const menu = $('#menu');
+let menuPane = null;
+function closeMenu(refocus) {
+  if (menu.hidden) return;
+  menu.hidden = true;
+  if (refocus) menuPane.ul.focus();
+}
+
+function openMenu(pane, i, x, y) {
+  if (busy || !pane.path) return;
+  if (i !== null && !pane.sel.has(i)) pane.pick(i, false, false);
+  if (i === null) { pane.sel.clear(); pane.mark(); }
+  menuPane = pane;
+  const mac = window.api.platform === 'darwin';
+  const key = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`);
+  const some = pane.sel.size > 0;
+  const folder = i !== null && pane.sel.size === 1 && pane.items[i].type === 'd' ? pane.items[i] : null;
+  const list = [
+    ['複製', key('C'), some, () => pickUp(pane, false)],
+    ['剪下', key('X'), some && pane.writable, () => pickUp(pane, true)],
+    [folder ? '貼到這個資料夾裡' : '貼上', folder ? '' : key('V'), canPaste(pane),
+      () => paste(pane, folder ? folder.path : pane.path)],
+    null,
+    ['新增資料夾', '', pane.writable, () => askFolder(pane)],
+    null,
+    [pane.side === 'local' ? '移到垃圾桶' : '刪除', mac ? '⌘⌫' : 'Del', some && pane.writable,
+      () => removeSelected(pane)],
+  ];
+  menu.replaceChildren(...list.map((m) => {
+    if (!m) return document.createElement('hr');
+    const b = document.createElement('button');
+    b.role = 'menuitem';
+    b.disabled = !m[2];
+    const k = document.createElement('kbd');
+    k.textContent = m[1];
+    b.append(m[0], k);
+    b.onclick = () => { closeMenu(true); m[3](); };
+    return b;
+  }));
+  menu.hidden = false;
+  menu.style.left = `${Math.min(x, innerWidth - menu.offsetWidth - 6)}px`;
+  menu.style.top = `${Math.min(y, innerHeight - menu.offsetHeight - 6)}px`;
+  $('button:enabled', menu)?.focus();
+}
+
+for (const p of [L, D]) {
+  p.ul.oncontextmenu = (e) => {
+    e.preventDefault();
+    let i = p.at(e);
+    if (i !== null && p.items[i].type === 'o') i = null;
+    openMenu(p, i, e.clientX, e.clientY);
+  };
+}
+menu.onkeydown = (e) => {
+  const all = [...menu.querySelectorAll('button:enabled')];
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (step) all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus();
+  else if (e.key === 'Escape' || e.key === 'Tab') closeMenu(true);
+  else return;
+  e.preventDefault();
+};
+document.addEventListener('mousedown', (e) => { if (!menu.contains(e.target)) closeMenu(false); });
+window.addEventListener('blur', () => closeMenu(false));
+document.addEventListener('scroll', () => closeMenu(false), true);
+
 const fdlg = $('#folder');
-$('#newFolder').onclick = () => {
+let folderPane = D;
+function askFolder(pane) {
+  folderPane = pane;
   $('input', fdlg).value = '新增資料夾';
   $('.error', fdlg).textContent = '';
   fdlg.showModal();
   $('input', fdlg).select();
-};
+}
+$('#newFolder').onclick = () => askFolder(D);
 $('[type=button]', fdlg).onclick = () => fdlg.close();
 $('form', fdlg).onsubmit = (e) => {
   e.preventDefault();
+  const P = folderPane;
   exclusive(async () => {
     try {
-      const name = await call('mkdir', 'drive', D.path, $('input', fdlg).value);
+      const name = await call('mkdir', P.side, P.path, $('input', fdlg).value);
       fdlg.close();
-      await D.go(D.path);
-      const i = D.items.findIndex((x) => x.name === name);
+      await P.go(P.path);
+      const i = P.items.findIndex((x) => x.name === name);
       if (i >= 0) {
-        D.pick(i, false, false);
-        D.ul.children[i].scrollIntoView({ block: 'nearest' });
+        P.pick(i, false, false);
+        P.ul.children[i].scrollIntoView({ block: 'nearest' });
       }
       say(`已新增資料夾「${name}」。`);
     } catch (x) {

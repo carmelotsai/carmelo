@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -343,12 +344,19 @@ static int reply(int code)
 static ntfs_volume *vol;
 static BOOL vol_ro;
 
-/* The single open transfer. */
+/* The file being read. */
 static struct {
 	ntfs_inode *ni;
 	ntfs_attr *na;
 	s64 pos, size;
-	int writing, overwrite;
+} rd;
+
+/* The file being written. */
+static struct {
+	ntfs_inode *ni;
+	ntfs_attr *na;
+	s64 pos, size;
+	int overwrite;
 	char *dir, *name;
 	ntfschar tmp[32];
 	int tmp_len;
@@ -565,7 +573,7 @@ static void xf_free(void)
 	memset(&xf, 0, sizeof xf);
 }
 
-/* Closes the current transfer; an unfinished write leaves nothing behind. */
+/* Drops an unfinished write; nothing is left behind. */
 static int xf_abort(void)
 {
 	ntfs_inode *dir;
@@ -573,62 +581,181 @@ static int xf_abort(void)
 
 	if (!xf.ni)
 		return E_OK;
-	if (xf.writing) {
-		if (xf.na) {
-			ntfs_attr_pclose(xf.na);
-			ntfs_attr_close(xf.na);
-		}
-		dir = lookup(xf.dir);
-		if (dir)	/* closes both inodes */
-			r = ntfs_delete(vol, NULL, xf.ni, dir, xf.tmp, xf.tmp_len);
-		else
-			ntfs_inode_close(xf.ni);
-	} else {
+	if (xf.na) {
+		ntfs_attr_pclose(xf.na);
 		ntfs_attr_close(xf.na);
-		ntfs_inode_close(xf.ni);
 	}
+	dir = lookup(xf.dir);
+	if (dir)	/* closes both inodes */
+		r = ntfs_delete(vol, NULL, xf.ni, dir, xf.tmp, xf.tmp_len);
+	else
+		ntfs_inode_close(xf.ni);
 	xf_free();
 	return r ? map_errno(errno) : E_OK;
+}
+
+static int rd_close(void)
+{
+	if (rd.ni) {
+		if (rd.na)
+			ntfs_attr_close(rd.na);
+		ntfs_inode_close(rd.ni);
+	}
+	memset(&rd, 0, sizeof rd);
+	return E_OK;
 }
 
 static int do_open_read(const char *path)
 {
 	int e;
-	if (xf.ni)
+	if (rd.ni)
 		return E_INVAL;
-	xf.ni = lookup(path);
-	if (!xf.ni)
+	rd.ni = lookup(path);
+	if (!rd.ni)
 		return map_errno(errno);
-	if (is_dir(xf.ni))
+	if (is_dir(rd.ni))
 		e = EISDIR;
-	else if (xf.ni->flags & FILE_ATTR_REPARSE_POINT)
+	else if (rd.ni->flags & FILE_ATTR_REPARSE_POINT)
 		e = EOPNOTSUPP;
-	else if ((xf.na = ntfs_attr_open(xf.ni, AT_DATA, AT_UNNAMED, 0))) {
-		xf.size = xf.na->data_size;
-		put_n(xf.size, 8);
-		put_n(to_ms(xf.ni->last_data_change_time), 8);
+	else if ((rd.na = ntfs_attr_open(rd.ni, AT_DATA, AT_UNNAMED, 0))) {
+		rd.size = rd.na->data_size;
+		put_n(rd.size, 8);
+		put_n(to_ms(rd.ni->last_data_change_time), 8);
 		return E_OK;
 	} else
 		e = errno;
-	ntfs_inode_close(xf.ni);
-	xf_free();
+	rd_close();
 	return map_errno(e);
 }
 
 static int do_read(u32 n)
 {
 	s64 r;
-	if (!xf.ni || xf.writing || n > MAX_IO)
+	if (!rd.ni || n > MAX_IO)
 		return E_INVAL;
-	if (n > xf.size - xf.pos)
-		n = xf.size - xf.pos;
+	if (n > rd.size - rd.pos)
+		n = rd.size - rd.pos;
 	if (!n)
 		return E_OK;
-	r = ntfs_attr_pread(xf.na, xf.pos, n, out_room(n));
+	r = ntfs_attr_pread(rd.na, rd.pos, n, out_room(n));
 	if (r != n)
 		return r < 0 ? map_errno(errno) : E_IO;
-	xf.pos += n;
+	rd.pos += n;
 	return E_OK;
+}
+
+/* Finds an entry by its exact name. Volumes used with Linux may hold names that
+ * differ only in case, and the wrong one must never be deleted or moved. */
+static u64 find_exact(ntfs_inode *dir, const char *name, ntfschar **u, int *n)
+{
+	u64 ref = (u64)-1;
+
+	*u = NULL;
+	*n = ntfs_mbstoucs(name, u);
+	if (*n < 1 || *n > 255) {
+		errno = EINVAL;
+		return ref;
+	}
+	NVolSetCaseSensitive(vol);
+	ref = ntfs_inode_lookup_by_name(dir, *u, *n);
+	NVolClearCaseSensitive(vol);
+	if (ref != (u64)-1 && MREF(ref) < FILE_first_user) {
+		errno = EPERM;	/* NTFS system file */
+		ref = (u64)-1;
+	}
+	return ref;
+}
+
+/* Deletes a file, a link or an empty folder. */
+static int do_delete(const char *parent, const char *name)
+{
+	ntfs_inode *dir, *ni;
+	ntfschar *u;
+	u64 ref;
+	int n, e = 0;
+
+	if (vol_ro)
+		return E_ROFS;
+	if (rd.ni || xf.ni)
+		return E_INVAL;
+	dir = lookup(parent);
+	if (!dir)
+		return map_errno(errno);
+	ref = find_exact(dir, name, &u, &n);
+	ni = ref != (u64)-1 ? ntfs_inode_open(vol, ref) : NULL;
+	if (!ni) {
+		e = errno;
+		ntfs_inode_close(dir);
+	} else if (ntfs_delete(vol, NULL, ni, dir, u, n))	/* closes both */
+		e = errno;
+	free(u);
+	return e ? map_errno(e) : E_OK;
+}
+
+/* Moves an entry to another folder: add the new name, then drop the old one. */
+static int do_move(const char *parent, const char *name, const char *to)
+{
+	ntfs_inode *dir, *ni;
+	ntfschar *u;
+	size_t pl = strlen(parent), nl = strlen(name);
+	u64 ref;
+	int n, e = 0;
+
+	if (vol_ro)
+		return E_ROFS;
+	if (rd.ni || xf.ni)
+		return E_INVAL;
+	/* a folder must not end up inside itself */
+	if (pl && parent[pl - 1] == '/')
+		pl--;
+	if (!strncasecmp(to, parent, pl) && to[pl] == '/'
+	    && !strncasecmp(to + pl + 1, name, nl)
+	    && (!to[pl + 1 + nl] || to[pl + 1 + nl] == '/'))
+		return E_INVAL;
+
+	dir = lookup(parent);
+	if (!dir)
+		return map_errno(errno);
+	ref = find_exact(dir, name, &u, &n);
+	if (ref == (u64)-1)
+		e = errno;
+	ntfs_inode_close(dir);
+	if (!e) {
+		dir = lookup(to);
+		if (!dir)
+			e = errno;
+	}
+	if (e) {
+		free(u);
+		return map_errno(e);
+	}
+	ni = NULL;
+	if (!is_dir(dir))
+		e = ENOTDIR;
+	else if (dir->mft_no == MREF(ref))
+		e = EINVAL;
+	else if (ntfs_inode_lookup_by_name(dir, u, n) != (u64)-1)
+		e = EEXIST;
+	else if (!(ni = ntfs_inode_open(vol, ref)))
+		e = errno;
+	else if (ntfs_link(ni, dir, u, n))
+		e = errno;
+	if (ntfs_inode_close(dir) && !e)
+		e = errno;
+	if (!e) {
+		dir = lookup(parent);
+		if (!dir)
+			e = errno;
+		else {
+			if (ntfs_delete(vol, NULL, ni, dir, u, n))	/* closes both */
+				e = errno;
+			ni = NULL;
+		}
+	}
+	if (ni)
+		ntfs_inode_close(ni);
+	free(u);
+	return e ? map_errno(e) : E_OK;
 }
 
 /* Data goes to a temporary name first, so an interrupted copy never replaces a
@@ -662,7 +789,6 @@ static int do_open_write(const char *parent, const char *name, s64 size,
 		snprintf(tmp, sizeof tmp, "~ntfscopy-%x-%x.tmp", (unsigned)getpid(), ++seq);
 		n = ntfs_mbstoucs(tmp, &u);
 	} while (n > 0 && ntfs_inode_lookup_by_name(dir, u, n) != (u64)-1);
-	xf.writing = 1;
 	xf.overwrite = overwrite;
 	xf.size = size;
 	xf.dir = strdup(parent);
@@ -698,7 +824,7 @@ static int do_open_write(const char *parent, const char *name, s64 size,
 static int do_write(const u8 *b, u32 n)
 {
 	s64 r;
-	if (!xf.ni || !xf.writing || n > xf.size - xf.pos)
+	if (!xf.ni || n > xf.size - xf.pos)
 		return E_INVAL;
 	while (n) {
 		r = ntfs_attr_pwrite(xf.na, xf.pos, n, b);
@@ -718,7 +844,7 @@ static int do_finish(void)
 	u64 ref;
 	int n, e = 0;
 
-	if (!xf.ni || !xf.writing)
+	if (!xf.ni)
 		return E_INVAL;
 	if (xf.pos != xf.size) {
 		e = EIO;
@@ -743,7 +869,10 @@ static int do_finish(void)
 	ref = ntfs_inode_lookup_by_name(dir, u, n);
 	if (ref != (u64)-1) {
 		old = xf.overwrite ? ntfs_inode_open(vol, ref) : NULL;
-		if (!old)
+		if (old && rd.ni && old->mft_no == rd.ni->mft_no) {
+			ntfs_inode_close(old);	/* a hard link to the source */
+			e = EACCES;
+		} else if (!old)
 			e = xf.overwrite ? errno : EEXIST;
 		else if (is_dir(old)) {
 			ntfs_inode_close(old);
@@ -791,6 +920,7 @@ static int do_umount(void)
 	int r;
 	if (!vol)
 		return E_OK;
+	rd_close();
 	xf_abort();
 	r = ntfs_umount(vol, FALSE);
 	vol = NULL;
@@ -799,7 +929,7 @@ static int do_umount(void)
 
 static int dispatch(int op)
 {
-	char *a = NULL, *b = NULL;
+	char *a = NULL, *b = NULL, *c = NULL;
 	s64 size, mtime;
 	int r = E_INVAL, f, g;
 
@@ -816,6 +946,7 @@ static int dispatch(int op)
 	case 'I': r = do_info(); break;
 	case 'Y': r = do_sync(); break;
 	case 'A': r = xf_abort(); break;
+	case 'a': r = rd_close(); break;
 	case 'F': r = do_finish(); break;
 	case 'L': if ((a = get_str())) r = do_list(a); break;
 	case 'S': if ((a = get_str())) r = do_stat(a); break;
@@ -827,6 +958,19 @@ static int dispatch(int op)
 		b = get_str();
 		if (!req_bad)
 			r = do_mkdir(a, b);
+		break;
+	case 'D':
+		a = get_str();
+		b = get_str();
+		if (!req_bad)
+			r = do_delete(a, b);
+		break;
+	case 'N':
+		a = get_str();
+		b = get_str();
+		c = get_str();
+		if (!req_bad)
+			r = do_move(a, b, c);
 		break;
 	case 'W':
 		a = get_str();
@@ -840,6 +984,7 @@ static int dispatch(int op)
 	}
 	free(a);
 	free(b);
+	free(c);
 	return r;
 }
 

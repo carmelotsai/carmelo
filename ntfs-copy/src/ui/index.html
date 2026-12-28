@@ -30,9 +30,16 @@
         <select id="drives" aria-label="選擇隨身碟"></select>
         <button id="newFolder" disabled>新增資料夾</button>
         <button id="eject" disabled>退出</button>
+        <button id="search" title="搜尋檔名" aria-label="搜尋檔名" aria-expanded="false" disabled>
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4.5 4.5"/></svg>
+        </button>
       </div>
     </header>
     <div class="path"><button class="up" title="上一層" aria-label="上一層">↑</button><span></span></div>
+    <div id="searchBar" hidden>
+      <input type="search" placeholder="搜尋這個資料夾和子資料夾的檔名" aria-label="搜尋檔名" autocomplete="off" spellcheck="false">
+      <button id="searchClose">關閉</button>
+    </div>
     <div id="unlockBar" hidden>
       <span>macOS 只能讀取 NTFS。要存入檔案，請先啟用寫入。</span>
       <button id="unlock">啟用寫入</button>
@@ -62,6 +69,8 @@
     <button data-a="overwrite" class="primary">取代</button>
   </div>
 </dialog>
+<div id="menu" role="menu" hidden></div>
+
 <dialog id="folder">
   <form>
     <h2>新增資料夾</h2>

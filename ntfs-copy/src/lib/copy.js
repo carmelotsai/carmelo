@@ -42,28 +42,56 @@ async function scan(src, sources, signal, result) {
   return { plan, bytes, files };
 }
 
+// Where the sources really are compared with the destination, aliases resolved.
+async function relate(src, dst, sources, destDir) {
+  if (src !== dst && !(src.local && dst.local)) return false;
+  const dest = await (dst.local ? require('node:fs').promises.realpath(destDir) : destDir);
+  let same = 0;
+  for (const s of sources) {
+    const p = await src.canonical(s.path);
+    const rel = path.relative(p, dest);
+    if (rel === '' || (rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel))) {
+      throw Object.assign(new Error('into itself'), { code: 'INTO_ITSELF' });
+    }
+    if (path.relative(path.dirname(p), dest) === '') same++;
+  }
+  return same > 0;
+}
+
 /**
- * Copies sources [{path, name}] from src into destDir on dst.
+ * Copies sources [{path, name}] from src into destDir on dst; with move, sources are removed
+ * afterwards, each only once its copy is complete and flushed.
  * onConflict({name, dir}) -> { action: 'overwrite' | 'skip' | 'rename', all: boolean }
  * Problems with single files are collected; only a full, missing or read-only disk stops the copy.
  */
-async function copyAll({ src, dst, sources, destDir, signal, onConflict, onProgress = () => {} }) {
-  const result = { copied: 0, bytes: 0, renamed: [], skipped: [], failed: [], cancelled: false };
+async function copyAll({
+  src, dst, sources, destDir, signal, onConflict, onProgress = () => {}, move = false,
+}) {
+  const result = { copied: 0, bytes: 0, moved: 0, renamed: [], skipped: [], failed: [], cancelled: false };
   let policy = null;
+  let plan = [];
   try {
-    if (src.local && dst.local) {
+    const sameFolder = await relate(src, dst, sources, destDir);
+    if (sameFolder && move) return result; // already there
+    if (move && src === dst) {
+      const rest = [];
       for (const s of sources) {
-        const rel = path.relative(s.path, destDir);
-        if (rel === '' || (rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel))) {
-          throw Object.assign(new Error('into itself'), { code: 'INTO_ITSELF' });
-        }
-        if (path.relative(path.dirname(s.path), destDir) === '') {
-          throw Object.assign(new Error('same folder'), { code: 'SAME_FOLDER' });
+        if (signal.aborted) throw cancelled();
+        try {
+          await src.move(s.path, destDir);
+          result.moved++;
+        } catch (e) {
+          if (FATAL.has(e.code)) throw e;
+          if (e.code === 'EEXIST' || e.code === 'EXDEV') rest.push(s); // needs a real copy
+          else result.failed.push({ path: s.path, code: e.code || 'EIO' });
         }
       }
+      sources = rest;
     }
     onProgress({ phase: 'scan' });
-    const { plan, bytes, files } = await scan(src, sources, signal, result);
+    const scanned = await scan(src, sources, signal, result);
+    const { bytes, files } = scanned;
+    plan = scanned.plan;
     if (bytes > (await dst.space(destDir)).free) {
       throw Object.assign(new Error('not enough space'), { code: 'ENOSPC' });
     }
@@ -83,14 +111,14 @@ async function copyAll({ src, dst, sources, destDir, signal, onConflict, onProgr
         }
         let overwrite = false;
         const old = await dst.stat(dst.join(dir, name));
-        if (item.dir && old && old.type === 'd') { // merge folders
+        if (item.dir && old && old.type === 'd' && !(sameFolder && !item.parent)) { // merge folders
           item.dest = dst.join(dir, name);
           continue;
         }
         if (old) {
           // A file cannot replace a folder, nor the reverse.
           const canOverwrite = !item.dir && old.type === 'f';
-          let action = policy;
+          let action = sameFolder && !item.parent ? 'rename' : policy; // duplicate in place
           if (!action || (action === 'overwrite' && !canOverwrite)) {
             const a = await onConflict({ name, canOverwrite });
             action = a.action;
@@ -118,6 +146,7 @@ async function copyAll({ src, dst, sources, destDir, signal, onConflict, onProgr
           prog.bytes += n;
           onProgress(prog);
         });
+        item.done = true;
         result.copied++;
         result.bytes += prog.bytes - before;
       } catch (e) {
@@ -139,8 +168,29 @@ async function copyAll({ src, dst, sources, destDir, signal, onConflict, onProgr
     await dst.sync();
   } catch (e) {
     result.fatal = result.fatal || e.code || 'EIO';
+    return result; // not safely stored: keep every source
   }
+  if (move) await removeSources(src, plan, result);
   return result;
+}
+
+// Anything that was skipped, failed or appeared meanwhile stays where it is.
+async function removeSources(src, plan, result) {
+  for (const item of [...plan].reverse()) { // children before their folder
+    if (item.dir ? item.dest === undefined : !item.done) continue;
+    try {
+      if (item.dir) {
+        const left = await src.list(item.path);
+        if (!left.every((e) => e.type === 'f' && isJunk(e.name))) continue;
+        for (const e of left) await src.removeOne(src.join(item.path, e.name));
+      }
+      await src.removeOne(item.path);
+      if (!item.parent) result.moved++;
+    } catch (e) {
+      result.failed.push({ path: item.path, code: 'NOT_REMOVED' });
+    }
+  }
+  await src.sync().catch(() => {});
 }
 
 async function copyFile(src, dst, item, dir, name, overwrite, signal, onBytes) {

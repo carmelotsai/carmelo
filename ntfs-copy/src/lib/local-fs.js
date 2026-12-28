@@ -106,6 +106,25 @@ class LocalFS {
     };
   }
 
+  // Resolves aliases such as "/Volumes/Macintosh HD/Users" for "/Users".
+  async canonical(p) {
+    const dir = path.dirname(p);
+    return dir === p ? fsp.realpath(p) : path.join(await fsp.realpath(dir), path.basename(p));
+  }
+
+  async move(p, destDir) {
+    const to = path.join(destDir, path.basename(p));
+    if (await this.stat(to)) throw Object.assign(new Error('exists'), { code: 'EEXIST' });
+    await fsp.rename(p, to);
+  }
+
+  async removeOne(p) {
+    const st = await fsp.lstat(p);
+    await (st.isDirectory() ? fsp.rmdir(p) : fsp.unlink(p));
+  }
+
+  async removeTree(p) { await fsp.rm(p, { recursive: true, maxRetries: 3 }); }
+
   async sync() {}
   async close() {}
 }
