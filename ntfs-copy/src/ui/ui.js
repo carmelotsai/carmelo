@@ -8,6 +8,8 @@ const ERR = {
   HIBERNATED: 'Windows 處於休眠或快速啟動狀態，寫入會損壞資料。請接回 Windows，完整關機後再試。',
   NOTNTFS: '這不是有效的 NTFS 隨身碟。', UNSUPPORTED: '不支援這種特殊檔案。', EINVAL: '檔名或內容不被接受。',
   CHANGED: '複製途中檔案被修改。', EISDIR: '同名的項目是資料夾。', EEXIST: '已經有同名的項目。',
+  PRIVACY: '請先在系統設定開啟「完全取用磁碟」，再重新打開程式。', BAD_PASSWORD: '密碼不正確。',
+  NOT_ADMIN: '這個帳號不是管理者，請改用管理者帳號登入。',
   UNMOUNT_BUSY: '隨身碟正被其他程式使用。請關閉開啟中的檔案或視窗後再試。',
   EJECT_FAILED: '無法退出隨身碟，可能還有程式正在使用。', INTO_ITSELF: '不能把資料夾複製到它自己裡面。',
   SAME_FOLDER: '來源和目的地是同一個資料夾。', ETIMEDOUT: '等待逾時，請再試一次。', BUSY: '目前正在忙碌，請稍候。',
@@ -252,7 +254,7 @@ async function exclusive(fn) {
 $('#drives').onchange = (e) => exclusive(() => choose(e.target.value));
 
 const unlock = () => exclusive(async () => {
-  say('正在啟用寫入，請在系統視窗輸入這台 Mac 的密碼…');
+  say('正在啟用寫入，請在跳出的視窗輸入這台 Mac 的密碼…');
   try {
     await show(await call('unlock'));
     say('已啟用寫入。完成後請按「退出」，再拔除隨身碟。');

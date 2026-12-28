@@ -45,21 +45,27 @@ async function macDrives(opts) {
   return infos.filter(Boolean).map((i) => macDrive(i, opts)).filter(Boolean);
 }
 
-// Runs the helper as root through the standard macOS password dialog.
-// Arguments are passed as argv and quoted by AppleScript, never spliced into code.
-const ELEVATE = `on run argv
-  set cmd to ""
-  repeat with a in argv
-    set cmd to cmd & quoted form of (a as text) & " "
-  end repeat
-  do shell script cmd with prompt "NTFS 隨身碟複製工具需要管理者權限，才能寫入 NTFS 隨身碟。" with administrator privileges
-end run`;
-
-function elevateMac(file, args) {
-  return run('/usr/bin/osascript', ['-e', ELEVATE, file, ...args], { timeout: 0 }).catch((e) => {
-    if (/-128/.test(e.stderr || '')) throw Object.assign(new Error('declined'), { code: 'AUTH_CANCELLED' });
-    throw Object.assign(new Error(e.stderr || e.message), { code: 'EIO' });
-  });
+// Runs the helper as root with sudo. AppleScript's "with administrator privileges"
+// is not usable here: macOS then no longer attributes the helper to this app, so
+// its privacy permissions do not apply and opening the raw disk fails with EPERM.
+function elevateMac(helper, args) {
+  const env = {
+    PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+    HOME: process.env.HOME,
+    LC_ALL: 'C', // sudo's messages are matched below
+    SUDO_ASKPASS: path.join(path.dirname(helper), 'askpass.sh'),
+  };
+  return run('/usr/bin/sudo', ['-A', '--', helper, ...args], { timeout: 0, env }).then(
+    () => {},
+    (e) => {
+      const msg = e.stderr || e.message;
+      console.error('helper:', msg);
+      let code = 'EIO';
+      if (/incorrect password/i.test(msg)) code = 'BAD_PASSWORD';
+      else if (/no password was provided|password is required/i.test(msg)) code = 'AUTH_CANCELLED';
+      else if (/not in the sudoers|not allowed to/i.test(msg)) code = 'NOT_ADMIN';
+      throw Object.assign(new Error(msg), { code });
+    });
 }
 
 /* ---------- Windows ---------- */

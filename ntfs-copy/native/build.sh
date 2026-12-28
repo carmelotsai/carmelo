@@ -23,5 +23,6 @@ mkdir -p "$OUT"
 # shellcheck disable=SC2086
 ${CC:-cc} $ARCH_FLAGS ${CFLAGS:--O2} -w -fno-strict-aliasing -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE \
   -DHAVE_CONFIG_H -I. -I"$SRC/include/ntfs-3g" "${FILES[@]}" -x c -Wall ntfs-helper.c -o "$OUT/ntfs-helper"
+cp askpass.sh "$OUT/askpass.sh"
 cp "$SRC/COPYING" "$OUT/COPYING.ntfs-3g.txt"
 echo "built $OUT/ntfs-helper"

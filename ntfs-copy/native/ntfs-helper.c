@@ -913,6 +913,8 @@ int main(int argc, char **argv)
 	}
 	if (open_device(argv[1]))
 		open_err = errno ? errno : EIO;
+	if (open_err)
+		fprintf(stderr, "open %s: %s\n", argv[1], strerror(open_err));
 	if (drop_root(atoi(argv[3]), atoi(argv[4]))) {
 		perror("drop privileges");
 		return 1;

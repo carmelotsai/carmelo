@@ -1,8 +1,8 @@
 'use strict';
 // macOS CI: attach a Windows-made disk, then read and write it through the real
-// helper (root via sudo instead of the password dialog).
+// helper (CI has passwordless sudo, so no dialog appears).
 const assert = require('node:assert/strict');
-const { execFileSync, spawn } = require('node:child_process');
+const { execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -35,10 +35,8 @@ const [img, sums, helper = path.join(__dirname, '../bin/ntfs-helper')] = process
     assert.ok(names.includes('replace.txt'));
     await drives.unmount(drive.id);
   }
-  const h = await HelperFS.start((sock) => new Promise((ok, bad) => {
-    spawn('sudo', ['-n', helper, drive.device, sock, String(process.getuid()), String(process.getgid())],
-      { stdio: ['ignore', 'inherit', 'inherit'] }).on('error', bad).on('exit', ok);
-  }));
+  const h = await HelperFS.start((sock) => drives.elevateMac(path.resolve(helper),
+    [drive.device, sock, String(process.getuid()), String(process.getgid())]));
   const helperUser = execFileSync('sh', ['-c', "ps -axo user=,comm= | grep '[n]tfs-helper' | grep -v sudo"], { encoding: 'utf8' });
   console.log(helperUser);
   assert.ok(!/^root/m.test(helperUser), 'helper must have dropped root');

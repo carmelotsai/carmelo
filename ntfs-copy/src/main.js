@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const drives = require('./lib/drives');
@@ -83,6 +83,20 @@ function launchHelper(device, sock) {
   });
 }
 
+async function explainPrivacy() {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'info',
+    message: 'macOS 擋下了對隨身碟的寫入',
+    detail: '請到「系統設定 → 隱私權與安全性 → 完全取用磁碟」，開啟「NTFS Copy」（清單中沒有的話，按「＋」加入）。\n\n設定後請結束並重新打開這個程式。',
+    buttons: ['打開系統設定', '稍後'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0) {
+    await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles');
+  }
+}
+
 async function unlock() {
   if (job || !current || !current.drive.needsUnlock || current.unlocked) throw err('BUSY');
   const { drive } = current;
@@ -115,6 +129,10 @@ async function unlock() {
   } catch (e) {
     if (h) await h.close().catch(() => {});
     if (!TEST_IMAGE) await drives.mount(drive.id).catch(() => {});
+    if (!h && e.code === 'EACCES') { // root was refused: macOS privacy protection
+      await explainPrivacy();
+      throw err('PRIVACY');
+    }
     throw e;
   }
   current = { drive, fs: h, root: '/', unlocked: true };
