@@ -45,7 +45,9 @@ jobs:
         run: |
           app="dist/mac-universal/NTFS Copy.app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          lipo -archs "$app/Contents/MacOS/NTFS Copy" "$app/Contents/Resources/bin/ntfs-helper"
+          for f in "MacOS/NTFS Copy" Resources/bin/ntfs-helper; do
+            lipo "$app/Contents/$f" -verify_arch arm64 x86_64
+          done
           "$app/Contents/MacOS/NTFS Copy" & pid=$!
           sleep 8; kill -0 $pid; kill $pid
       - uses: actions/download-artifact@v4
