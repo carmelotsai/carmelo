@@ -70,17 +70,36 @@ function elevateMac(helper, args) {
 
 const fail = (code, msg) => Object.assign(new Error(msg || code), { code });
 
+// The disks macOS is running from. Numbers prove nothing: a USB stick can be disk0,
+// and the system may be on an external drive.
+function bootDisks(root, list) {
+  const found = new Set([root.ParentWholeDisk]);
+  const add = (stores) => {
+    for (const m of JSON.stringify(stores || []).matchAll(/"(disk\d+)(?:s\d+)*"/g)) found.add(m[1]);
+  };
+  add(root.APFSPhysicalStores); // an APFS container is a virtual disk on top of these
+  for (const e of list.AllDisksAndPartitions || []) {
+    if (e.DeviceIdentifier === root.ParentWholeDisk) add(e.APFSPhysicalStores);
+  }
+  found.delete(undefined);
+  const apfs = root.APFSContainerReference || /apfs/i.test(root.FilesystemType || '');
+  if (found.size < (apfs ? 2 : 1)) throw fail('CANNOT_FORMAT', 'system disk not identified');
+  return found;
+}
+
 // Decides whether the disk holding this volume may be erased. Everything is read
 // afresh, because identifiers such as "disk4" are reused when drives are swapped.
-async function macEraseTarget(drive, { images = false } = {}) {
-  const vol = await plist(['info', '-plist', drive.id]);
+async function macEraseTarget(drive, { images = false, query = plist } = {}) {
+  const vol = await query(['info', '-plist', drive.id]);
   if (!macDrive(vol, { images }) || (vol.VolumeName || vol.DeviceIdentifier) !== drive.name
     || (vol.TotalSize || vol.Size) !== drive.size) throw fail('DRIVE_CHANGED');
   const whole = vol.ParentWholeDisk;
-  if (!/^disk\d+$/.test(whole || '') || whole === 'disk0') throw fail('CANNOT_FORMAT');
+  if (!/^disk\d+$/.test(whole || '')) throw fail('CANNOT_FORMAT');
+  const boot = bootDisks(await query(['info', '-plist', '/']), await query(['list', '-plist']));
+  if (boot.has(whole)) throw fail('CANNOT_FORMAT');
   if (vol.APFSContainerReference || /apfs/i.test(vol.FilesystemType || '')) throw fail('CANNOT_FORMAT');
-  const disk = await plist(['info', '-plist', whole]);
-  const { WholeDisks, AllDisksAndPartitions } = await plist(['list', '-plist', whole]);
+  const disk = await query(['info', '-plist', whole]);
+  const { WholeDisks, AllDisksAndPartitions } = await query(['list', '-plist', whole]);
   const entry = AllDisksAndPartitions[0] || {};
   if (WholeDisks.length !== 1 || entry.DeviceIdentifier !== whole) throw fail('CANNOT_FORMAT');
   if (disk.Internal !== false && !disk.RemovableMedia) throw fail('CANNOT_FORMAT');
@@ -190,5 +209,5 @@ exit 1`);
 }
 
 module.exports = {
-  macEraseTarget, macErase, winFormat, formatScript, listDrives, macDrive, elevateMac, unmount, mount, eject,
+  bootDisks, macEraseTarget, macErase, winFormat, formatScript, listDrives, macDrive, elevateMac, unmount, mount, eject,
 };

@@ -401,3 +401,39 @@ for (const [mb, block] of [[32, '512'], [32, '4096'], [300, '512']]) {
     assert.equal(boot.readUInt32LE(28), 2048); // hidden sectors
   });
 }
+
+test('which disks may be erased on a Mac', async () => {
+  const { macEraseTarget } = require('../src/lib/drives');
+  // As on a real iMac: the USB stick is disk0, the system is an APFS container on disk1.
+  const mk = (o = {}) => {
+    const vol = {
+      DeviceIdentifier: 'disk0s1', ParentWholeDisk: 'disk0', VolumeName: 'NO NAME', FilesystemType: 'msdos',
+      TotalSize: 61500000000, Internal: false, MountPoint: '/Volumes/NO NAME', WritableVolume: true, ...o.vol,
+    };
+    const disk = { Internal: false, RemovableMedia: true, VirtualOrPhysical: 'Physical', WritableMedia: true, TotalSize: 61505273856, ...o.disk };
+    const parts = o.parts || [{ DeviceIdentifier: 'disk0s1', Content: 'Windows_FAT_32' }];
+    const root = { ParentWholeDisk: 'disk2', FilesystemType: 'apfs', APFSContainerReference: 'disk2', APFSPhysicalStores: [{ APFSPhysicalStore: 'disk1s2' }], ...o.root };
+    const query = async ([cmd, , what]) => {
+      if (cmd === 'info') return { '/': root, disk0s1: vol, disk0: disk }[what];
+      if (!what) return { AllDisksAndPartitions: o.all || [] };
+      return { WholeDisks: ['disk0'], AllDisksAndPartitions: [{ DeviceIdentifier: 'disk0', Partitions: parts }] };
+    };
+    return macEraseTarget({ id: 'disk0s1', name: 'NO NAME', size: 61500000000, ...o.drive }, { query });
+  };
+  assert.deepEqual(await mk(), { whole: 'disk0', size: 61505273856, partitioned: true });
+  const no = (o, code) => assert.rejects(mk(o), { code });
+  // the system runs from this very external disk, described either way
+  await no({ root: { APFSPhysicalStores: [{ APFSPhysicalStore: 'disk0s2' }] } }, 'CANNOT_FORMAT');
+  await no({
+    root: { APFSPhysicalStores: undefined },
+    all: [{ DeviceIdentifier: 'disk2', APFSPhysicalStores: [{ DeviceIdentifier: 'disk0s2' }] }],
+  }, 'CANNOT_FORMAT');
+  await no({ root: { ParentWholeDisk: 'disk0', FilesystemType: 'hfs', APFSContainerReference: undefined, APFSPhysicalStores: undefined } }, 'CANNOT_FORMAT');
+  await no({ root: { APFSPhysicalStores: undefined } }, 'CANNOT_FORMAT'); // cannot tell: refuse
+  await no({ disk: { Internal: true, RemovableMedia: false } }, 'CANNOT_FORMAT');
+  await no({ disk: { VirtualOrPhysical: 'Virtual' } }, 'CANNOT_FORMAT');
+  await no({ disk: { WritableMedia: false } }, 'EROFS');
+  await no({ parts: [{ Content: 'Windows_NTFS' }, { Content: 'Apple_APFS' }] }, 'MULTI_PARTITION');
+  await no({ drive: { size: 1 } }, 'DRIVE_CHANGED');
+  await no({ drive: { name: 'My Passport' } }, 'DRIVE_CHANGED');
+});
