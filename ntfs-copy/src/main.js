@@ -6,7 +6,7 @@ const drives = require('./lib/drives');
 const { LocalFS } = require('./lib/local-fs');
 const { HelperFS } = require('./lib/helper-fs');
 const { copyAll } = require('./lib/copy');
-const { isJunk } = require('./lib/names');
+const { isJunk, safeName } = require('./lib/names');
 
 // Development only: drive the whole app against an NTFS image file.
 const TEST_IMAGE = app.isPackaged ? null : process.env.NTFSCOPY_TEST_IMAGE;
@@ -152,6 +152,19 @@ async function list(s, dir) {
     .map((e) => ({ ...e, path: side(s).join(dir, e.name) }));
 }
 
+async function mkdir(s, dir, name) {
+  if (job) throw err('BUSY');
+  if (s === 'drive' && !(await view()).writable) throw err('EROFS');
+  const dst = side(s);
+  const clean = name.trim().normalize('NFC');
+  // names starting with a dot are hidden, so the new folder would seem to vanish
+  if (!clean || clean.startsWith('.') || safeName(clean, dst.windowsNames) !== clean) throw err('BAD_NAME');
+  if (await dst.stat(dst.join(dir, clean))) throw err('EEXIST');
+  await dst.mkdir(dir, clean);
+  await dst.sync();
+  return clean;
+}
+
 async function copy({ to, paths, dest }) {
   if (job) throw err('BUSY');
   const dst = side(to);
@@ -204,6 +217,7 @@ const api = {
   unlock,
   list,
   copy,
+  mkdir,
   cancel,
   eject,
   view,

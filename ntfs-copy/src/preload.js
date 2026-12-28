@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const api = { platform: process.platform };
-for (const n of ['drives', 'openDrive', 'unlock', 'list', 'copy', 'cancel', 'eject', 'view', 'answer',
+for (const n of ['drives', 'openDrive', 'unlock', 'list', 'copy', 'mkdir', 'cancel', 'eject', 'view', 'answer',
   'parent', 'places', 'chooseFolder']) {
   api[n] = (...a) => ipcRenderer.invoke(n, ...a);
 }

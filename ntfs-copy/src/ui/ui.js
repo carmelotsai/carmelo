@@ -8,6 +8,7 @@ const ERR = {
   HIBERNATED: 'Windows 處於休眠或快速啟動狀態，寫入會損壞資料。請接回 Windows，完整關機後再試。',
   NOTNTFS: '這不是有效的 NTFS 隨身碟。', UNSUPPORTED: '不支援這種特殊檔案。', EINVAL: '檔名或內容不被接受。',
   CHANGED: '複製途中檔案被修改。', EISDIR: '同名的項目是資料夾。', EEXIST: '已經有同名的項目。',
+  BAD_NAME: '名稱不能空白、不能以「.」開頭或結尾，也不能包含 \\ / : * ? " < > |',
   PRIVACY: '請先在系統設定開啟「完全取用磁碟」，再重新打開程式。', BAD_PASSWORD: '密碼不正確。',
   NOT_ADMIN: '這個帳號不是管理者，請改用管理者帳號登入。',
   UNMOUNT_BUSY: '隨身碟正被其他程式使用。請關閉開啟中的檔案或視窗後再試。',
@@ -161,6 +162,7 @@ class Pane {
     this.ul.replaceChildren(...this.items.map((x) => {
       const li = document.createElement('li');
       li.role = 'option';
+      li.draggable = true;
       if (x.type === 'o') li.className = 'other';
       for (const [c, t] of [['icon', { d: '📁', f: '📄', o: '🔗' }[x.type]], ['name', x.name],
         ['size', x.type === 'f' ? size(x.size) : '']]) {
@@ -189,6 +191,7 @@ function buttons() {
   $('#toDrive').disabled = busy || !L.sel.size || !drive?.writable || !D.path;
   $('#toLocal').disabled = busy || !D.sel.size || !L.path;
   $('#eject').disabled = busy || !drive;
+  $('#newFolder').disabled = busy || !drive?.writable || !D.path;
   $('#drives').disabled = busy;
   $('#unlock').disabled = busy;
   $('#unlockBar').hidden = !drive?.canUnlock;
@@ -276,7 +279,7 @@ $('#eject').onclick = () => exclusive(async () => {
   await show(null);
 });
 
-function copy(to, paths) {
+function copy(to, paths, dest) {
   return exclusive(async () => {
     const dst = to === 'drive' ? D : L;
     const bar = $('#progress progress');
@@ -287,7 +290,7 @@ function copy(to, paths) {
     let r;
     copying = true;
     try {
-      r = await call('copy', { to, paths, dest: dst.path });
+      r = await call('copy', { to, paths, dest: dest || dst.path });
     } catch (e) {
       r = { fatal: e.code, failed: [], skipped: [], renamed: [], copied: 0 };
     }
@@ -341,19 +344,92 @@ dlg.onclick = (e) => {
   return call('answer', { action, all: $('input', dlg).checked });
 };
 
-// Drop files from Finder / Explorer onto the drive pane.
+// Drag and drop: from Finder / Explorer onto the drive, or between the two panes.
+let dragging = null; // the pane a drag started in; null when it comes from outside
+let lit = [];
+
+function unlight() {
+  for (const el of lit) el.classList.remove('drop', 'into');
+  lit = [];
+}
+
+// -> { pane, dest, row } or null when nothing can be dropped here
+function dropTarget(e) {
+  const pane = [L, D].find((p) => p.el.contains(e.target));
+  if (busy || !pane || !pane.path || pane === dragging) return null;
+  if (!dragging && (pane !== D || !e.dataTransfer.types.includes('Files'))) return null;
+  if (pane === D && !drive?.writable) return null;
+  const i = pane.at(e);
+  const folder = i !== null && pane.items[i].type === 'd';
+  return { pane, dest: folder ? pane.items[i].path : pane.path, row: folder ? pane.ul.children[i] : null };
+}
+
+for (const p of [L, D]) {
+  p.ul.addEventListener('dragstart', (e) => {
+    const i = p.at(e);
+    if (i === null || busy || p.items[i].type === 'o') { e.preventDefault(); return; }
+    if (!p.sel.has(i)) p.pick(i, false, false);
+    dragging = p;
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('text/plain', p.items[i].name);
+  });
+}
+document.ondragend = () => { dragging = null; unlight(); };
 document.ondragover = (e) => {
   e.preventDefault();
-  const ok = !busy && drive?.writable && e.target.closest('#drive');
-  e.dataTransfer.dropEffect = ok ? 'copy' : 'none';
-  D.el.classList.toggle('drop', !!ok);
+  const t = dropTarget(e);
+  // A locked drive still accepts the drop, to explain what to do first.
+  const locked = !busy && drive?.canUnlock && dragging !== D && D.el.contains(e.target);
+  e.dataTransfer.dropEffect = t || locked ? 'copy' : 'none';
+  unlight();
+  if (t) {
+    lit = [t.row || t.pane.el];
+    lit[0].classList.add(t.row ? 'into' : 'drop');
+  }
 };
-document.ondragleave = () => D.el.classList.remove('drop');
+document.ondragleave = (e) => { if (!e.relatedTarget) unlight(); };
 document.ondrop = (e) => {
   e.preventDefault();
-  D.el.classList.remove('drop');
-  const paths = [...e.dataTransfer.files].map((f) => window.api.pathOf(f)).filter(Boolean);
-  if (paths.length && drive?.writable && e.target.closest('#drive')) copy('drive', paths);
+  unlight();
+  const from = dragging;
+  const t = dropTarget(e);
+  dragging = null;
+  if (!t) {
+    if (!busy && drive?.canUnlock && from !== D && D.el.contains(e.target)) {
+      say('隨身碟目前是唯讀的。請先按右上方的「啟用寫入」，再拖一次。');
+    }
+    return;
+  }
+  const paths = from ? [...from.sel].map((i) => from.items[i].path)
+    : [...e.dataTransfer.files].map((f) => window.api.pathOf(f)).filter(Boolean);
+  if (paths.length) copy(t.pane.side, paths, t.dest);
+};
+
+const fdlg = $('#folder');
+$('#newFolder').onclick = () => {
+  $('input', fdlg).value = '新增資料夾';
+  $('.error', fdlg).textContent = '';
+  fdlg.showModal();
+  $('input', fdlg).select();
+};
+$('[type=button]', fdlg).onclick = () => fdlg.close();
+$('form', fdlg).onsubmit = (e) => {
+  e.preventDefault();
+  exclusive(async () => {
+    try {
+      const name = await call('mkdir', 'drive', D.path, $('input', fdlg).value);
+      fdlg.close();
+      await D.go(D.path);
+      const i = D.items.findIndex((x) => x.name === name);
+      if (i >= 0) {
+        D.pick(i, false, false);
+        D.ul.children[i].scrollIntoView({ block: 'nearest' });
+      }
+      say(`已新增資料夾「${name}」。`);
+    } catch (x) {
+      $('.error', fdlg).textContent = why(x.code);
+    }
+  });
 };
 
 (async () => {

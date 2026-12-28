@@ -28,6 +28,7 @@
       <h1>隨身碟</h1>
       <div class="tools">
         <select id="drives" aria-label="選擇隨身碟"></select>
+        <button id="newFolder" disabled>新增資料夾</button>
         <button id="eject" disabled>退出</button>
       </div>
     </header>
@@ -42,7 +43,7 @@
 </main>
 
 <div id="status" role="status">
-  <div id="message">選取檔案或資料夾，再按中間的按鈕複製。</div>
+  <div id="message">選取檔案後按中間的按鈕，或直接把檔案拖到另一側。</div>
   <div id="progress" hidden>
     <progress max="1" value="0"></progress>
     <button id="cancel">停止</button>
@@ -60,6 +61,17 @@
     <button data-a="rename">兩個都保留</button>
     <button data-a="overwrite" class="primary">取代</button>
   </div>
+</dialog>
+<dialog id="folder">
+  <form>
+    <h2>新增資料夾</h2>
+    <input type="text" maxlength="255" aria-label="資料夾名稱" autocomplete="off" spellcheck="false">
+    <p class="error" role="alert"></p>
+    <div class="buttons">
+      <button type="button">取消</button>
+      <button type="submit" class="primary">建立</button>
+    </div>
+  </form>
 </dialog>
 <script src="ui.js"></script>
 </body>
