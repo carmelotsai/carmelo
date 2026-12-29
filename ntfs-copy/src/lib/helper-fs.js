@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const CODES = ['OK', 'EIO', 'ENOENT', 'EEXIST', 'ENOSPC', 'EACCES', 'ENOTDIR', 'EISDIR', 'EINVAL',
-  'HIBERNATED', 'UNCLEAN', 'NOTNTFS', 'EROFS', 'UNSUPPORTED', 'DISCONNECTED'];
+  'HIBERNATED', 'UNCLEAN', 'NOTNTFS', 'EROFS', 'UNSUPPORTED', 'DISCONNECTED', 'BACKUP_KEPT'];
 
 const fail = (code, msg) => Object.assign(new Error(msg || code), { code });
 

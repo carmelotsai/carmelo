@@ -50,7 +50,7 @@
 /* Error codes shared with src/lib/helper-fs.js */
 enum { E_OK, E_IO, E_NOENT, E_EXIST, E_NOSPC, E_ACCES, E_NOTDIR, E_ISDIR,
        E_INVAL, E_HIBERNATED, E_UNCLEAN, E_NOTNTFS, E_ROFS, E_UNSUPPORTED,
-       E_GONE };
+       E_GONE, E_BACKUP };
 
 static int map_errno(int e)
 {
@@ -166,6 +166,34 @@ static s64 write_through(const void *buf, s64 count, s64 off)
 	return done;
 }
 
+/* Tests only: steps listed in NTFS_HELPER_TEST_FAIL fail. Never set when started as root. */
+static const char *fail_steps;
+
+static int test_fail(const char *step)
+{
+	size_t n = strlen(step);
+	const char *p = fail_steps;
+
+	for (; p && (p = strstr(p, step)); p += n)
+		if ((p == fail_steps || p[-1] == ',') && (!p[n] || p[n] == ',')) {
+			errno = EIO;
+			return 1;
+		}
+	return 0;
+}
+
+/* "run3": the third stretch of blocks written since replace() began, once. */
+static int run_no = -1;
+
+static int test_run_fails(void)
+{
+	char step[16];
+	if (!fail_steps || run_no < 0)
+		return 0;
+	snprintf(step, sizeof step, "run%d", ++run_no);
+	return test_fail(step);
+}
+
 /*
  * Metadata cache. Storing one small file changes the same few blocks many times,
  * and on a raw disk each change is a round trip to the drive. Small writes stay
@@ -232,7 +260,8 @@ static int by_no(const void *a, const void *b)
 	return x < y ? -1 : x > y;
 }
 
-/* Blocks that cannot be written are dropped and reported, as if never cached. */
+/* Blocks that cannot be written stay, to be tried again by the next flush: undoing
+ * a failed operation relies on seeing what was meant to be on the drive. */
 static int cache_flush(void)
 {
 	static u8 *run;
@@ -250,18 +279,16 @@ static int cache_flush(void)
 	qsort(list, n, sizeof *list, by_no);
 	for (i = 0; i < n; i = j) {
 		s64 len = 0;
+		int bad;
 		for (j = i; j < n && blk[list[j]].no == blk[list[i]].no + (j - i)
 				&& len < MAX_IO; j++, len += blk_size)
 			memcpy(run + len, blk_data + list[j] * blk_size, blk_size);
-		if (write_through(run, len, blk[list[i]].no * blk_size) != len)
+		bad = test_run_fails() || write_through(run, len, blk[list[i]].no * blk_size) != len;
+		if (bad)
 			err = errno ? errno : EIO;
-		for (k = i; k < j; k++) {
-			if (err)
-				cache_drop(list[k]);
-			else {
-				blk[list[k]].dirty = 0;
-				blk_dirty--;
-			}
+		for (k = i; k < j && !bad; k++) {
+			blk[list[k]].dirty = 0;
+			blk_dirty--;
 		}
 	}
 	free(list);
@@ -1026,7 +1053,7 @@ static int do_move(const char *parent, const char *name, const char *to)
 	if (ntfs_inode_close(dir) && !e)
 		e = errno;
 	if (!e) {
-		dir = lookup(parent);
+		dir = test_fail("move") ? NULL : lookup(parent);
 		if (!dir)
 			e = errno;
 		else {
@@ -1122,12 +1149,192 @@ static int do_write(const u8 *b, u32 n)
 	return E_OK;
 }
 
+/* Helpers for replace(): each opens and closes the inodes it needs, because
+ * ntfs_delete() closes both of its own. They return 0 or an errno value. */
+static u64 name_ref(const ntfschar *u, int n)
+{
+	ntfs_inode *dir = lookup(xf.dir);
+	u64 ref = dir ? ntfs_inode_lookup_by_name(dir, u, n) : (u64)-1;
+
+	if (dir)
+		ntfs_inode_close(dir);
+	return ref;
+}
+
+static int names(const ntfschar *u, int n, u64 ref)
+{
+	u64 r = name_ref(u, n);
+	return r != (u64)-1 && MREF(r) == MREF(ref);
+}
+
+static int add_name(u64 ref, const ntfschar *u, int n)
+{
+	ntfs_inode *dir = lookup(xf.dir), *ni;
+	int e = 0;
+
+	if (!dir)
+		return errno;
+	ni = ntfs_inode_open(vol, ref);
+	if (!ni || ntfs_link(ni, dir, u, n))
+		e = errno;
+	if (ntfs_inode_close(dir) && !e)
+		e = errno;
+	if (ni && ntfs_inode_close(ni) && !e)
+		e = errno;
+	return e;
+}
+
+static int drop_name(u64 ref, const ntfschar *u, int n)
+{
+	ntfs_inode *dir = lookup(xf.dir), *ni;
+	int e;
+
+	if (!dir)
+		return errno;
+	ni = ntfs_inode_open(vol, ref);
+	if (!ni) {
+		e = errno;
+		ntfs_inode_close(dir);
+		return e;
+	}
+	return ntfs_delete(vol, NULL, ni, dir, u, n) ? errno : 0;
+}
+
+/* The name in this folder by which u finds the file, spelled as on the drive:
+ * it may differ in case, or u may be the short (DOS) form of a long name. */
+static int real_name(ntfs_inode *ni, u64 dir_no, const ntfschar *u, int n,
+		ntfschar *real)
+{
+	int pass, len = 0;
+
+	for (pass = 0; pass < 3 && !len; pass++) {
+		ntfs_attr_search_ctx *ctx = ntfs_attr_get_search_ctx(ni, NULL);
+		if (!ctx)
+			return 0;
+		while (!len && !ntfs_attr_lookup(AT_FILE_NAME, AT_UNNAMED, 0,
+				CASE_SENSITIVE, 0, NULL, 0, ctx)) {
+			FILE_NAME_ATTR *fn = (FILE_NAME_ATTR*)((u8*)ctx->attr
+				+ le16_to_cpu(ctx->attr->value_offset));
+			if (MREF_LE(fn->parent_directory) != dir_no)
+				continue;
+			if (pass == 2 ? fn->file_name_type != FILE_NAME_WIN32
+			    : fn->file_name_type == FILE_NAME_DOS
+			      || !ntfs_names_are_equal(fn->file_name,
+					fn->file_name_length, u, n,
+					pass ? IGNORE_CASE : CASE_SENSITIVE,
+					vol->upcase, vol->upcase_len))
+				continue;
+			len = fn->file_name_length;
+			memcpy(real, fn->file_name, len * sizeof(ntfschar));
+		}
+		ntfs_attr_put_search_ctx(ctx);
+	}
+	if (!len)
+		errno = EIO;
+	return len;
+}
+
+/* "name (舊檔備份).ext", not yet taken in dir. Returns its length or 0. */
+static int backup_name(ntfs_inode *dir, const ntfschar *u, int n, ntfschar *bak)
+{
+	int dot = n, base, i, k, len;
+
+	for (i = n - 1; i > 0 && n - i <= 20; i--)
+		if (u[i] == const_cpu_to_le16('.')) {
+			dot = i;
+			break;
+		}
+	for (k = 1; k < 1000; k++) {
+		char s[48];
+		ntfschar *mid = NULL;
+		if (k == 1)
+			strcpy(s, " (舊檔備份)");
+		else
+			snprintf(s, sizeof s, " (舊檔備份 %d)", k);
+		len = ntfs_mbstoucs(s, &mid);
+		if (len < 0)
+			return 0;
+		base = dot;
+		if (base + len + n - dot > 255) {
+			base = 255 - len - (n - dot);
+			if ((le16_to_cpu(u[base - 1]) & 0xfc00) == 0xd800)
+				base--;	/* not half a character */
+		}
+		memcpy(bak, u, base * sizeof(ntfschar));
+		memcpy(bak + base, mid, len * sizeof(ntfschar));
+		memcpy(bak + base + len, u + dot, (n - dot) * sizeof(ntfschar));
+		free(mid);
+		len += base + n - dot;
+		if (ntfs_inode_lookup_by_name(dir, bak, len) == (u64)-1)
+			return errno == ENOENT ? len : 0;
+	}
+	errno = EEXIST;
+	return 0;
+}
+
+/*
+ * Puts the finished file (xf) in the place of an existing one. The old file has
+ * a second name until the new one is safely in place, and both states are
+ * written to the drive before anything that depends on them is removed.
+ * Closes xf.ni. Returns an E_ code.
+ */
+static int replace(u64 old, const ntfschar *u, int n, const ntfschar *real,
+		int real_n, const ntfschar *bak, int bak_n)
+{
+	u64 new = MK_MREF(xf.ni->mft_no, le16_to_cpu(xf.ni->mrec->sequence_number));
+	ntfs_inode *dir;
+	int e;
+
+	run_no = 0;
+	e = test_fail("backup") ? errno : add_name(old, bak, bak_n);
+	if (!e && (test_fail("flush1") || cache_flush()))
+		e = errno;
+	if (!e)
+		e = test_fail("unlink") ? errno : drop_name(old, real, real_n);
+	if (!e && test_fail("unlinked"))
+		e = errno;
+	if (!e) {
+		dir = test_fail("lookup") ? NULL : lookup(xf.dir);
+		if (!dir || test_fail("link") || ntfs_link(xf.ni, dir, u, n))
+			e = errno;
+		if (dir && ntfs_inode_close(dir) && !e)
+			e = errno;
+	}
+	if (ntfs_inode_close(xf.ni) && !e)
+		e = errno;
+	xf.ni = NULL;
+	if (!e)
+		e = test_fail("tmp") ? errno : drop_name(new, xf.tmp, xf.tmp_len);
+	if (!e && (test_fail("flush2") || cache_flush()))
+		e = errno;
+	if (!e) {
+		e = test_fail("cleanup") ? errno : drop_name(old, bak, bak_n);
+		if (!e)
+			return E_OK;
+		return names(bak, bak_n, old) ? E_BACKUP : map_errno(e);
+	}
+
+	/* Undo. Whatever fails here, one of the old file's names remains. */
+	if (names(u, n, new))
+		drop_name(new, u, n);
+	if (names(xf.tmp, xf.tmp_len, new))
+		drop_name(new, xf.tmp, xf.tmp_len);
+	if (!names(real, real_n, old) && !test_fail("restore"))
+		add_name(old, real, real_n);
+	if (!names(bak, bak_n, old))
+		return map_errno(e);
+	if (!names(real, real_n, old) || cache_flush()
+	    || drop_name(old, bak, bak_n))
+		return E_BACKUP;
+	return map_errno(e);
+}
+
 static int do_finish(void)
 {
 	ntfs_inode *dir = NULL, *old;
-	ntfschar *u = NULL;
+	ntfschar *u = NULL, real[255], bak[255];
 	u64 ref;
-	int n, e = 0;
+	int n, real_n, bak_n, e = 0;
 
 	if (!xf.ni)
 		return E_INVAL;
@@ -1163,12 +1370,18 @@ static int do_finish(void)
 			ntfs_inode_close(old);
 			e = EISDIR;
 		} else {
-			/* closes both inodes */
-			if (ntfs_delete(vol, NULL, old, dir, u, n))
+			real_n = real_name(old, dir->mft_no, u, n, real);
+			bak_n = real_n ? backup_name(dir, real, real_n, bak) : 0;
+			if (!bak_n)
 				e = errno;
-			dir = e ? NULL : lookup(xf.dir);
-			if (!dir && !e)
-				e = errno;
+			ntfs_inode_close(old);
+			if (!e) {
+				ntfs_inode_close(dir);
+				e = replace(ref, u, n, real, real_n, bak, bak_n);
+				free(u);
+				xf_free();
+				return e;
+			}
 		}
 	}
 	if (!e && ntfs_link(xf.ni, dir, u, n))
@@ -1347,6 +1560,8 @@ int main(int argc, char **argv)
 		fprintf(stderr, "usage: ntfs-helper device socket uid gid\n");
 		return 2;
 	}
+	if (geteuid() != 0)
+		fail_steps = getenv("NTFS_HELPER_TEST_FAIL");
 	if (open_device(argv[1]))
 		open_err = errno ? errno : EIO;
 	if (open_err)

@@ -25,7 +25,7 @@ function tmp(t) {
 function image(dir, mb, ...args) {
   const img = path.join(dir, 'disk.img');
   fs.closeSync(fs.openSync(img, 'w'));
-  fs.truncateSync(img, mb << 20);
+  fs.truncateSync(img, mb * 2 ** 20);
   execFileSync('mkntfs', ['-F', '-Q', '-q', '-L', '我的隨身碟', ...args, img], { stdio: 'ignore' });
   return img;
 }
@@ -533,4 +533,222 @@ test('a copy that is killed leaves only complete files', linux, async (t) => {
     await again.close();
     assert.match(check(img), /processed successfully/);
   }
+});
+
+// Overwrites /d/<name> on a fresh volume while the given steps fail.
+async function overwriteFailing(t, steps, name = 'File.txt') {
+  const d = tmp(t);
+  fs.chmodSync(d, 0o755);
+  const img = image(d, 32);
+  const old = crypto.randomBytes(300001);
+  const neu = crypto.randomBytes(200003);
+  let h = await open(img, {});
+  await h.mkdir('/', 'd');
+  await put(h, '/d', 'File.txt', old);
+  await h.close();
+  h = await open(img, {}, { NTFS_HELPER_TEST_FAIL: steps });
+  t.after(() => h.close());
+  const code = await put(h, '/d', name, neu, true).then(() => null, (e) => e.code);
+  await h.close();
+  assert.match(check(img), /processed successfully/);
+  h = await open(img, {}); // mounts again, without failures
+  t.after(() => h.close());
+  const files = {};
+  for (const e of await h.list('/d')) files[e.name] = await get(h, `/d/${e.name}`);
+  await h.close();
+  return { code, files, old, neu };
+}
+async function put(h, dir, name, data, overwrite = false) {
+  const w = await h.openWrite(dir, name, data.length, 1e12, overwrite);
+  await w.write(data);
+  await w.finish();
+}
+async function get(h, p) {
+  const f = await h.openRead(p);
+  const parts = [];
+  for (let left = f.size; left > 0; left -= parts.at(-1).length) parts.push(await f.read(Math.min(left, 1 << 20)));
+  await f.close();
+  return Buffer.concat(parts);
+}
+
+const KEPT = 'File (舊檔備份).txt';
+
+test('overwriting: whichever step fails, a complete file remains', linux, async (t) => {
+  for (const step of ['backup', 'flush1', 'unlink', 'unlinked', 'lookup', 'link', 'tmp', 'flush2']) {
+    await t.test(`${step} fails: the old file is back`, async (t2) => {
+      const { code, files, old } = await overwriteFailing(t2, step);
+      assert.equal(code, 'EIO');
+      assert.deepEqual(Object.keys(files), ['File.txt']);
+      assert.ok(files['File.txt'].equals(old));
+    });
+  }
+  for (const step of ['unlinked', 'lookup', 'link', 'tmp', 'flush2']) {
+    await t.test(`${step} and the way back fail: the backup is kept`, async (t2) => {
+      const { code, files, old } = await overwriteFailing(t2, `${step},restore`);
+      assert.equal(code, 'BACKUP_KEPT');
+      assert.deepEqual(Object.keys(files), [KEPT]);
+      assert.ok(files[KEPT].equals(old));
+    });
+  }
+  await t.test('any single write to the drive fails once', async (t2) => {
+    const codes = [];
+    for (let i = 1; i <= 12; i++) {
+      const { code, files, old, neu } = await overwriteFailing(t2, `run${i}`);
+      codes.push(code);
+      assert.deepEqual(Object.keys(files), ['File.txt'], `write ${i}`);
+      assert.ok(files['File.txt'].equals(old) || files['File.txt'].equals(neu), `write ${i}`);
+    }
+    assert.ok(codes.filter((c) => c === 'EIO').length >= 6, codes.join()); // the failures did happen
+  });
+  await t.test('the backup cannot be removed: both files are there', async (t2) => {
+    const { code, files, old, neu } = await overwriteFailing(t2, 'cleanup');
+    assert.equal(code, 'BACKUP_KEPT');
+    assert.deepEqual(Object.keys(files).sort(), [KEPT, 'File.txt'].sort());
+    assert.ok(files[KEPT].equals(old));
+    assert.ok(files['File.txt'].equals(neu));
+  });
+  await t.test('nothing fails: only the new file', async (t2) => {
+    const { code, files, neu } = await overwriteFailing(t2, '');
+    assert.equal(code, null);
+    assert.deepEqual(Object.keys(files), ['File.txt']);
+    assert.ok(files['File.txt'].equals(neu));
+  });
+});
+
+test('overwriting a name that differs only in case', linux, async (t) => {
+  let r = await overwriteFailing(t, 'link', 'FILE.TXT');
+  assert.deepEqual(Object.keys(r.files), ['File.txt']); // spelled as before
+  assert.ok(r.files['File.txt'].equals(r.old));
+  r = await overwriteFailing(t, 'link,restore', 'FILE.TXT');
+  assert.deepEqual([r.code, ...Object.keys(r.files)], ['BACKUP_KEPT', KEPT]);
+  r = await overwriteFailing(t, '', 'FILE.TXT');
+  assert.deepEqual(Object.keys(r.files), ['FILE.TXT']);
+  assert.ok(r.files['FILE.TXT'].equals(r.neu));
+});
+
+test('overwriting: long names and a backup name that is taken', linux, async (t) => {
+  const d = tmp(t);
+  fs.chmodSync(d, 0o755);
+  const img = image(d, 32);
+  const h = await open(img, {}, { NTFS_HELPER_TEST_FAIL: 'link,restore' });
+  t.after(() => h.close());
+  const long = `${'長'.repeat(251)}.txt`;
+  // only an overwrite passes the failing steps
+  for (const n of ['File.txt', KEPT, long]) await put(h, '/', n, Buffer.from(`old ${n}`));
+  for (const n of ['File.txt', long]) await assert.rejects(put(h, '/', n, Buffer.from('new'), true), { code: 'BACKUP_KEPT' });
+  const list = (await h.list('/')).map((e) => e.name).sort();
+  assert.deepEqual(list.filter((n) => n.startsWith('File')), [KEPT, 'File (舊檔備份 2).txt'].sort());
+  assert.equal((await get(h, '/File (舊檔備份 2).txt')).toString(), 'old File.txt');
+  const kept = list.find((n) => n.startsWith('長'));
+  assert.equal(kept.length, 255);
+  assert.ok(kept.endsWith(' (舊檔備份).txt'));
+  assert.equal((await get(h, `/${kept}`)).toString(), `old ${long}`);
+  await h.close();
+  assert.match(check(img), /processed successfully/);
+});
+
+test('overwriting one of two hard links', linux, async (t) => {
+  for (const steps of ['', 'link', 'link,restore']) {
+    const d = tmp(t);
+    fs.chmodSync(d, 0o755);
+    const img = image(d, 32);
+    const old = crypto.randomBytes(100001);
+    const neu = crypto.randomBytes(50001);
+    // a move whose last step fails leaves the file in both folders
+    let h = await open(img, {}, { NTFS_HELPER_TEST_FAIL: 'move' });
+    t.after(() => h.close());
+    for (const n of ['d', 'e']) await h.mkdir('/', n);
+    await put(h, '/d', 'f.bin', old);
+    await assert.rejects(h.move('/d/f.bin', '/e'), { code: 'EIO' });
+    await h.close();
+
+    h = await open(img, {}, { NTFS_HELPER_TEST_FAIL: steps });
+    t.after(() => h.close());
+    // never while the same file is being read under its other name
+    const r = await h.openRead('/e/f.bin');
+    await assert.rejects(put(h, '/d', 'f.bin', neu, true), { code: 'EACCES' });
+    await r.close();
+    assert.deepEqual((await h.list('/d')).map((e) => e.name), ['f.bin']);
+
+    const code = await put(h, '/d', 'f.bin', neu, true).then(() => null, (e) => e.code);
+    assert.equal(code, { '': null, link: 'EIO', 'link,restore': 'BACKUP_KEPT' }[steps]);
+    await h.close();
+    assert.match(check(img), /processed successfully/);
+    h = await open(img, {});
+    t.after(() => h.close());
+    assert.ok((await get(h, '/e/f.bin')).equals(old), 'the other link keeps the old contents');
+    const [only, ...more] = (await h.list('/d')).map((e) => e.name);
+    assert.deepEqual([only, more], [steps === 'link,restore' ? 'f (舊檔備份).bin' : 'f.bin', []]);
+    assert.ok((await get(h, `/d/${only}`)).equals(steps ? old : neu));
+    await h.close();
+  }
+});
+
+// As root only device paths are accepted; /dev/shm holds a plain image file that passes for one.
+const root = { skip: !(process.platform === 'linux' && process.getuid() === 0 && fs.existsSync('/dev/shm')) };
+test('the failure switch is ignored when started as root', root, async (t) => {
+  const d = fs.mkdtempSync('/dev/shm/nctest-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const img = image(d, 32);
+  const mk = fs.mkdtempSync;
+  fs.mkdtempSync = (p) => { const s = mk(p); fs.chmodSync(s, 0o755); return s; };
+  const mask = process.umask(0);
+  let h;
+  try {
+    h = await HelperFS.start((sock) => new Promise((ok) => {
+      spawn(HELPER, [img, sock, '65534', '65534'], {
+        stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, NTFS_HELPER_TEST_FAIL: 'link,restore' },
+      }).on('exit', ok);
+    }));
+  } finally {
+    process.umask(mask);
+    fs.mkdtempSync = mk;
+  }
+  t.after(() => h.close());
+  await h.mount();
+  await put(h, '/', 'a', Buffer.from('old'));
+  await put(h, '/', 'a', Buffer.from('new'), true);
+  assert.deepEqual((await h.list('/')).map((e) => e.name), ['a']);
+  assert.equal((await get(h, '/a')).toString(), 'new');
+});
+
+// Needs about 5 GB of disk space: NTFS_TEST_BIG=1 npm test
+const big = { skip: process.platform !== 'linux' || !process.env.NTFS_TEST_BIG };
+test('a file larger than 4 GB', big, async (t) => {
+  const d = tmp(t);
+  fs.chmodSync(d, 0o755);
+  const img = image(d, 6 << 10);
+  const file = path.join(d, 'big.bin');
+  const size = 2 ** 32 + 5 * 2 ** 20 + 123;
+  const fd = fs.openSync(file, 'w');
+  fs.ftruncateSync(fd, size);
+  // data where a 32-bit offset would go wrong: a wrapped write would hit the start
+  for (const at of [0, 2 ** 31 - 4096, 2 ** 32 - 70000, 2 ** 32 + 1, size - 100000]) {
+    fs.writeSync(fd, crypto.randomBytes(100000), 0, 100000, at);
+  }
+  fs.closeSync(fd);
+  const sha = async (stream) => {
+    const s = crypto.createHash('sha256');
+    for await (const b of stream) s.update(b);
+    return s.digest('hex');
+  };
+  const want = await sha(fs.createReadStream(file, { highWaterMark: 1 << 20 }));
+  const h = await open(img, {});
+  t.after(() => h.close());
+  const r = await run({ src: new LocalFS(), dst: h, sources: [src(file)], destDir: '/' });
+  assert.deepEqual([r.fatal, r.failed, r.copied], [undefined, [], 1]);
+  const f = await h.openRead('/big.bin');
+  assert.equal(f.size, size);
+  const own = await sha((async function* read() {
+    for (let left = size; left > 0;) {
+      const b = await f.read(Math.min(left, 1 << 20));
+      left -= b.length;
+      yield b;
+    }
+  })());
+  await f.close();
+  await h.close();
+  assert.equal(own, want);
+  assert.match(check(img), /processed successfully/);
+  assert.equal(await sha(spawn('ntfscat', [img, '/big.bin']).stdout), want); // an independent reader
 });
