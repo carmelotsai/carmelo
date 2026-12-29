@@ -9,6 +9,7 @@ const { LocalFS } = require('./lib/local-fs');
 const { HelperFS } = require('./lib/helper-fs');
 const { copyAll } = require('./lib/copy');
 const preview = require('./lib/preview');
+const thumbs = require('./lib/thumbs');
 const { search } = require('./lib/search');
 const { isJunk, labelOk, safeName } = require('./lib/names');
 
@@ -408,6 +409,63 @@ async function reach(s, p) {
   return { file, copy: true };
 }
 
+// The helper reads one file at a time, so thumbnails of an unlocked drive must never be
+// in the way of real work: hold() stops them and waits until the file is closed.
+let holds = 0;
+let reading = Promise.resolve();
+
+async function hold(fn) {
+  holds++;
+  try {
+    await reading;
+    return await fn();
+  } finally {
+    holds--;
+  }
+}
+
+const THUMB_FILE_MAX = 40e6;
+let thumbSeq = 0;
+
+async function fetchForThumb(f, p, name) {
+  const before = reading;
+  let release;
+  reading = new Promise((ok) => { release = ok; });
+  const parts = [];
+  try {
+    await before;
+    if (holds || job || side('drive') !== f) throw err('BUSY');
+    const r = await f.openRead(p);
+    try {
+      for (let left = r.size; left > 0;) {
+        if (holds || job) throw err('BUSY');
+        const b = await r.read(Math.min(left, 1 << 20));
+        if (!b.length) throw err('EIO');
+        parts.push(b);
+        left -= b.length;
+      }
+    } finally {
+      await r.close();
+    }
+  } finally {
+    release();
+  }
+  tempDir = tempDir || fs.mkdtempSync(path.join(os.tmpdir(), TEMP));
+  const file = path.join(tempDir, `thumb-${++thumbSeq}${path.extname(name)}`);
+  await fs.promises.writeFile(file, Buffer.concat(parts));
+  return { file, temp: true };
+}
+
+// -> data URL, or null when this file has no thumbnail
+async function thumb(s, { path: p, name, size, mtime }, large) {
+  if (!thumbs.hasThumb(name)) return null;
+  const f = side(s);
+  if (!f.local && (!thumbs.isImage(name) || size > THUMB_FILE_MAX)) return null; // would have to be read completely
+  const px = large ? 320 : 128;
+  const key = JSON.stringify([s === 'drive' ? current.drive.id : '', p, size, mtime, px]);
+  return thumbs.thumb(key, px, async () => (f.local ? { file: p } : fetchForThumb(f, p, name)));
+}
+
 async function openFile(s, p) {
   const { file, copy: temp } = await reach(s, p);
   const problem = await shell.openPath(file);
@@ -451,6 +509,7 @@ const api = {
   unlock,
   list,
   copy,
+  thumb,
   openFile,
   previewFile,
   endPreview: () => preview.stop(),
@@ -471,13 +530,16 @@ const api = {
   },
 };
 
+// Everything that reads or changes files, or closes the drive.
+const HOLD = new Set(['openDrive', 'unlock', 'copy', 'openFile', 'previewFile', 'format', 'mkdir', 'remove', 'eject']);
+
 for (const [name, fn] of Object.entries(api)) {
   // Error codes do not survive ipcRenderer.invoke, so return them as data.
   ipcMain.handle(name, async (_e, ...args) => {
     try {
-      return { ok: await fn(...args) };
+      return { ok: await (HOLD.has(name) ? hold(() => fn(...args)) : fn(...args)) };
     } catch (e) {
-      console.error(name, e);
+      if (name !== 'thumb') console.error(name, e);
       return { error: e.code || 'UNKNOWN' };
     }
   });

@@ -25,10 +25,29 @@ button:disabled { opacity: .45; }
 button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .path { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--dim); border-bottom: 1px solid var(--line); }
-.path span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.path span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .files { flex: 1; overflow: auto; list-style: none; margin: 0; padding: 4px; user-select: none; }
 .files:focus-visible { outline-offset: -2px; }
 .files li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px; padding: 4px 8px; border-radius: 5px; }
+.path :is(select, .order) { flex: none; padding: 2px 5px; font-size: 13px; color: var(--text); }
+.pane { container-type: inline-size; }
+.files .date, .files .kind { color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.files.details li { grid-template-columns: 22px minmax(0, 1fr) 82px 68px; }
+.files.details .size { text-align: right; }
+.files.details .kind { display: none; }
+@container (min-width: 560px) {
+  .files.details li { grid-template-columns: 22px minmax(0, 1fr) 82px 68px 84px; }
+  .files.details .kind { display: block; overflow: hidden; text-overflow: ellipsis; }
+}
+.files:is(.small, .large) { display: grid; align-content: start; gap: 4px; --box: 56px; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+.files.large { --box: 136px; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); }
+.files:is(.small, .large) li { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.files:is(.small, .large) li.empty { display: block; grid-column: 1 / -1; }
+.files:is(.small, .large) :is(.date, .size, .kind) { display: none; }
+.files:is(.small, .large) .icon { display: grid; place-items: center; width: 100%; height: var(--box); font-size: calc(var(--box) * .6); line-height: 1; }
+.files:is(.small, .large) .name { width: 100%; font-size: 12px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.files .icon img { max-width: 100%; max-height: var(--box); object-fit: contain; border-radius: 3px; pointer-events: none; }
 .files li[aria-selected=true] { background: var(--sel); }
 .files li.cut { opacity: .5; }
 #menu { position: fixed; z-index: 5; min-width: 190px; padding: 5px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgb(0 0 0 / .25); }

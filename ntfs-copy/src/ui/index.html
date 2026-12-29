@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src preview:; media-src preview:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src preview: data:; media-src preview:">
 <title>NTFS 隨身碟複製工具</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -13,7 +13,15 @@
       <h1>這台電腦</h1>
       <div class="tools" id="places"></div>
     </header>
-    <div class="path"><button class="up" title="上一層" aria-label="上一層">↑</button><span></span></div>
+    <div class="path"><button class="up" title="上一層" aria-label="上一層">↑</button><span></span>
+      <select class="view" aria-label="檢視方式" title="檢視方式">
+        <option value="details">詳細資料</option><option value="small">小縮圖</option><option value="large">大縮圖</option>
+      </select>
+      <select class="sort" aria-label="排序方式" title="排序方式">
+        <option value="name">名稱</option><option value="mtime">日期</option><option value="size">大小</option><option value="kind">種類</option>
+      </select>
+      <button class="order"></button>
+    </div>
     <ul class="files" role="listbox" aria-multiselectable="true" tabindex="0"></ul>
     <footer><span></span></footer>
   </section>
@@ -35,7 +43,15 @@
         </button>
       </div>
     </header>
-    <div class="path"><button class="up" title="上一層" aria-label="上一層">↑</button><span></span></div>
+    <div class="path"><button class="up" title="上一層" aria-label="上一層">↑</button><span></span>
+      <select class="view" aria-label="檢視方式" title="檢視方式">
+        <option value="details">詳細資料</option><option value="small">小縮圖</option><option value="large">大縮圖</option>
+      </select>
+      <select class="sort" aria-label="排序方式" title="排序方式">
+        <option value="name">名稱</option><option value="mtime">日期</option><option value="size">大小</option><option value="kind">種類</option>
+      </select>
+      <button class="order"></button>
+    </div>
     <div id="searchBar" hidden>
       <input type="search" placeholder="搜尋這個資料夾和子資料夾的檔名" aria-label="搜尋檔名" autocomplete="off" spellcheck="false">
       <button id="searchClose">關閉</button>

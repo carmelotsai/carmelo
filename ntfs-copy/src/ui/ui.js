@@ -57,6 +57,25 @@ let copying = false; // progress events may arrive after the copy call has retur
 let drive = null;
 let clip = null; // { side, paths, cut, drive } picked up with copy or cut
 
+const day = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit' });
+const full = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium', timeStyle: 'short' });
+const collator = new Intl.Collator('zh-Hant', { numeric: true });
+const extOf = (x) => (x.type === 'd' ? '' : /[^.]\.([^.]+)$/.exec(x.name)?.[1].toLowerCase() ?? '');
+const kindOf = (x) => (x.type === 'd' ? '檔案夾' : x.type === 'o' ? '捷徑' : extOf(x).toUpperCase() || '檔案');
+
+// Folders always come first; equal items are ordered by name.
+function sorted(items, by, down) {
+  const cmp = {
+    name: () => 0,
+    mtime: (a, b) => a.mtime - b.mtime,
+    size: (a, b) => (a.type === 'f' ? a.size - b.size : 0),
+    kind: (a, b) => collator.compare(extOf(a), extOf(b)),
+  }[by];
+  const sign = down ? -1 : 1;
+  return [...items].sort((a, b) => (b.type === 'd') - (a.type === 'd')
+    || sign * cmp(a, b) || (by === 'name' ? sign : 1) * collator.compare(a.name, b.name));
+}
+
 class Pane {
   constructor(side) {
     this.side = side;
@@ -68,6 +87,7 @@ class Pane {
     this.root = null;
     this.path = null;
     this.seq = 0;
+    this.setup();
     $('.up', this.el).onclick = () => this.up();
     this.ul.onclick = (e) => {
       const i = this.at(e);
@@ -76,7 +96,8 @@ class Pane {
     };
     this.ul.ondblclick = (e) => { const i = this.at(e); if (i !== null) this.enter(i); };
     this.ul.onkeydown = (e) => {
-      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      const cols = this.look.view === 'details' ? 1 : getComputedStyle(this.ul).gridTemplateColumns.split(' ').length;
+      const step = { ArrowDown: cols, ArrowUp: -cols, ...(cols > 1 && { ArrowRight: 1, ArrowLeft: -1 }) }[e.key];
       if (step && this.items.length) {
         const n = this.sel.size ? Math.min(this.items.length - 1, Math.max(0, this.cur + step)) : 0;
         this.pick(n, e.shiftKey, false);
@@ -91,6 +112,74 @@ class Pane {
       } else if (this.command(e)) { /* handled */ } else return;
       e.preventDefault();
     };
+  }
+
+  // How the files are shown; remembered for each side.
+  setup() {
+    const key = `look-${this.side}`;
+    this.look = { view: 'details', by: 'name', down: false };
+    try { Object.assign(this.look, JSON.parse(localStorage.getItem(key))); } catch { /* use the defaults */ }
+    const [view, by, order] = ['.view', '.sort', '.order'].map((c) => $(c, this.el));
+    const apply = () => {
+      view.value = this.look.view;
+      by.value = this.look.by;
+      order.textContent = this.look.down ? '▼' : '▲';
+      order.title = this.look.down ? '由大到小（按一下改為由小到大）' : '由小到大（按一下改為由大到小）';
+      order.setAttribute('aria-label', order.title);
+      this.ul.classList.remove('details', 'small', 'large');
+      this.ul.classList.add(this.look.view);
+    };
+    const change = (o) => {
+      Object.assign(this.look, o);
+      localStorage.setItem(key, JSON.stringify(this.look));
+      apply();
+      if (!this.items.length) return;
+      const keep = new Set([...this.sel].map((i) => this.items[i].path));
+      this.items = sorted(this.items, this.look.by, this.look.down);
+      this.sel = new Set(this.items.flatMap((x, i) => (keep.has(x.path) ? [i] : [])));
+      this.cur = this.anchor = this.sel.size ? [...this.sel][0] : 0;
+      this.draw();
+      this.ul.children[this.cur]?.scrollIntoView({ block: 'nearest' });
+    };
+    view.onchange = () => change({ view: view.value });
+    by.onchange = () => change({ by: by.value, down: by.value === 'mtime' || by.value === 'size' }); // newest or largest first
+    order.onclick = () => change({ down: !this.look.down });
+    apply();
+
+    this.wanted = new Map(); // li -> item, thumbnails of what is on screen
+    this.loading = 0;
+    this.seen = new IntersectionObserver((list) => {
+      for (const { target, isIntersecting } of list) {
+        if (isIntersecting) this.wanted.set(target, target.item);
+        else this.wanted.delete(target);
+      }
+      this.thumbs();
+    }, { root: this.ul, rootMargin: '150px' });
+  }
+
+  async thumbs() {
+    if (this.resting) return;
+    while (this.loading < (this.side === 'local' ? 4 : 2) && this.wanted.size) {
+      const [li, x] = this.wanted.entries().next().value;
+      this.wanted.delete(li);
+      this.loading++;
+      call('thumb', this.side, x, this.look.view === 'large').then((url) => {
+        this.seen.unobserve(li);
+        if (!url || !li.isConnected) return;
+        const img = new Image();
+        img.alt = '';
+        img.draggable = false;
+        img.src = url;
+        $('.icon', li).replaceChildren(img);
+      }, (e) => {
+        if (e.code !== 'BUSY' || !li.isConnected || this.resting) return;
+        // the drive is needed for something else: try again later
+        this.resting = setTimeout(() => {
+          this.resting = null;
+          for (const el of this.ul.children) if (el.item && !$('img', el)) { this.seen.unobserve(el); this.seen.observe(el); }
+        }, 2000);
+      }).finally(() => { this.loading--; this.thumbs(); });
+    }
   }
 
   command(e) {
@@ -168,7 +257,7 @@ class Pane {
       const items = await call('list', this.side, p);
       if (seq !== this.seq) return; // a newer navigation won
       if (this === D) closeSearch();
-      this.items = items;
+      this.items = sorted(items, this.look.by, this.look.down);
       this.path = p;
       this.sel.clear();
       this.cur = 0;
@@ -197,6 +286,8 @@ class Pane {
     const span = $('.path span', this.el);
     span.textContent = shown;
     span.title = shown;
+    this.seen.disconnect();
+    this.wanted.clear();
     this.ul.replaceChildren(...this.items.map((x) => this.row(x)));
     if (!this.items.length) this.note(empty);
     this.mark();
@@ -209,18 +300,23 @@ class Pane {
     if (x.type === 'o') li.className = 'other';
     if (clip?.cut && clip.side === this.side && clip.paths.includes(x.path)) li.className = 'cut';
     for (const [c, t] of [['icon', { d: '📁', f: '📄', o: '🔗' }[x.type]], ['name', x.name],
-      ['size', x.type === 'f' ? size(x.size) : '']]) {
+      ['date', x.mtime ? day.format(x.mtime) : ''], ['size', x.type === 'f' ? size(x.size) : ''], ['kind', kindOf(x)]]) {
       const s = document.createElement('span');
       s.className = c;
       s.textContent = t;
       li.append(s);
     }
-    li.title = x.name;
+    const about = x.mtime ? `\n${full.format(x.mtime)}${x.type === 'f' ? `，${size(x.size)}` : ''}` : '';
+    li.title = x.name + about;
+    if (this.look.view !== 'details' && x.type === 'f') {
+      li.item = x;
+      this.seen.observe(li);
+    }
     if (x.folder !== undefined) { // a search result: say where it is
       const w = document.createElement('small');
       w.textContent = x.folder || '目前的資料夾';
       $('.name', li).append(w);
-      li.title = x.folder ? `${x.folder} / ${x.name}` : x.name;
+      if (x.folder) li.title = `${x.folder} / ${li.title}`;
     }
     return li;
   }
@@ -674,7 +770,7 @@ async function runSearch() {
     showing = false;
     const items = await call('list', 'drive', D.path).catch(() => []);
     if (id !== searchId) return;
-    D.items = items;
+    D.items = sorted(items, D.look.by, D.look.down);
     D.sel.clear();
     D.draw();
     return;
